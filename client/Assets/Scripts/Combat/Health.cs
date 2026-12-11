@@ -57,6 +57,7 @@ public class Health : MonoBehaviour
     {
         IsDead = true;
         currentHp = 0;
+        _anim = GetComponentInChildren<Animator>();
 
         if (_controller != null) _controller.enabled = false;
         if (_anim != null)
@@ -111,5 +112,10 @@ public class Health : MonoBehaviour
         float ratio = Mathf.Clamp01((float)currentHp / maxHp);
         _hpBarFill.localScale = new Vector3(1.14f * ratio, 0.1f, 0.05f);
         _hpBarFill.localPosition = new Vector3(-(1.14f * (1f - ratio)) * 0.5f, 0f, -0.02f);
+    }
+
+    public void OnModelChanged()
+    {
+        _anim = GetComponentInChildren<Animator>();
     }
 }

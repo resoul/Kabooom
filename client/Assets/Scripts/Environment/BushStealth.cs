@@ -75,4 +75,9 @@ public class BushStealth : MonoBehaviour
         if (other.GetComponent<Bush>() != null)
             _bushContacts = Mathf.Max(0, _bushContacts - 1);
     }
+
+    public void OnModelChanged()
+    {
+        _renderers = GetComponentsInChildren<Renderer>();
+    }
 }

@@ -78,4 +78,10 @@ public class PlayerController : MonoBehaviour
         if (TryGetComponent(out BushStealth stealth))
             stealth.RevealTemporarily(1.5f);
     }
+
+    public void OnModelChanged()
+    {
+        _anim = GetComponentInChildren<Animator>();
+        if (transform.childCount > 0) _model = transform.GetChild(transform.childCount - 1);
+    }
 }

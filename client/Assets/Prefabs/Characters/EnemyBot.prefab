@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 8145638256306849288}
   - component: {fileID: 345349228806530053}
   - component: {fileID: 1415168441679561865}
+  - component: {fileID: 6658249839117991886}
   m_Layer: 0
   m_Name: EnemyBot
   m_TagString: Untagged
@@ -89,6 +90,7 @@ MonoBehaviour:
   maxHp: 3000
   currentHp: 0
   respawnOnDeath: 1
+  respawnDelay: 2
 --- !u!114 &1415168441679561865
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -105,3 +107,18 @@ MonoBehaviour:
   detectRange: 10
   fireCooldown: 1.4
   bulletPrefab: {fileID: 8740211807475326727, guid: c562e8ff435964605be4557309428712, type: 3}
+--- !u!114 &6658249839117991886
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4550329742427436934}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fd79895cf5474e41ac0451f6295ef24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterSkinLoader
+  animatorController: {fileID: 9100000, guid: 268597f703ab744f79082fe3fe23ca8c, type: 2}
+  weaponPrefab: {fileID: 919132149155446097, guid: a7cb1e748007e4841bf0d466ddd7af62, type: 3}
+  modelScale: 1.8
