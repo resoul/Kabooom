@@ -13,10 +13,18 @@ public class EnemyBot : MonoBehaviour
     private Vector3 _patrolTarget;
     private float _fireTimer;
     private float _repathTimer;
+    private Animator _anim;
+    private Transform _model;
+    private Health _health;
 
     void Start()
     {
         _controller = GetComponent<CharacterController>();
+        _anim = GetComponentInChildren<Animator>();
+        _health = GetComponent<Health>();
+        if (transform.childCount > 0)
+            _model = transform.GetChild(0);
+
         GameObject p = GameObject.FindGameObjectWithTag("Player");
         if (p != null) _player = p.transform;
         PickNewPatrolPoint();
@@ -24,10 +32,17 @@ public class EnemyBot : MonoBehaviour
 
     void Update()
     {
+        if (_health != null && _health.IsDead)
+        {
+            if (_model != null) _model.localRotation = Quaternion.identity;
+            return;
+        }
+
         _fireTimer -= Time.deltaTime;
         _repathTimer -= Time.deltaTime;
 
         bool canSeePlayer = CanSeePlayer();
+        bool isMoving = false;
 
         if (canSeePlayer)
         {
@@ -36,7 +51,10 @@ public class EnemyBot : MonoBehaviour
 
             float dist = Vector3.Distance(transform.position, _player.position);
             if (dist > 6f)
+            {
                 _controller.Move(transform.forward * (moveSpeed * Time.deltaTime));
+                isMoving = true;
+            }
 
             if (_fireTimer <= 0f)
             {
@@ -46,13 +64,32 @@ public class EnemyBot : MonoBehaviour
         }
         else
         {
-            Patrol();
+            isMoving = Patrol();
+        }
+
+        if (_anim != null)
+            _anim.SetBool("isMoving", isMoving);
+
+        if (_model != null)
+        {
+            if (isMoving)
+            {
+                float tilt = Mathf.Sin(Time.time * 16f) * 8f;
+                _model.localRotation = Quaternion.Euler(0f, 0f, tilt);
+            }
+            else
+            {
+                _model.localRotation = Quaternion.Lerp(_model.localRotation, Quaternion.identity, 10f * Time.deltaTime);
+            }
         }
     }
 
     bool CanSeePlayer()
     {
         if (_player == null) return false;
+        if (_player.TryGetComponent(out Health playerHealth) && playerHealth.IsDead)
+            return false;
+
         float dist = Vector3.Distance(transform.position, _player.position);
         if (dist > detectRange) return false;
 
@@ -64,7 +101,6 @@ public class EnemyBot : MonoBehaviour
 
         Vector3 origin = transform.position + Vector3.up * 0.9f;
         Vector3 dir = (_player.position - transform.position).normalized;
-
         if (Physics.Raycast(origin, dir, out RaycastHit hit, dist))
         {
             if (!hit.collider.CompareTag("Player") && !hit.collider.isTrigger)
@@ -74,7 +110,7 @@ public class EnemyBot : MonoBehaviour
         return true;
     }
 
-    void Patrol()
+    bool Patrol()
     {
         Vector3 dir = (_patrolTarget - transform.position);
         dir.y = 0f;
@@ -82,11 +118,12 @@ public class EnemyBot : MonoBehaviour
         if (dir.magnitude < 0.8f || _repathTimer <= 0f)
         {
             PickNewPatrolPoint();
-            return;
+            return false;
         }
 
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 8f * Time.deltaTime);
         _controller.Move(dir.normalized * (moveSpeed * Time.deltaTime));
+        return true;
     }
 
     void PickNewPatrolPoint()
@@ -101,6 +138,9 @@ public class EnemyBot : MonoBehaviour
         GameObject b = Instantiate(bulletPrefab, spawnPos, transform.rotation);
         if (b.TryGetComponent(out Bullet bullet))
             bullet.owner = gameObject;
+
+        if (_anim != null)
+            _anim.SetTrigger("shoot");
 
         if (TryGetComponent(out BushStealth stealth))
             stealth.RevealTemporarily(1.5f);

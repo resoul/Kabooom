@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class Health : MonoBehaviour
@@ -5,17 +6,24 @@ public class Health : MonoBehaviour
     public int maxHp = 3000;
     public int currentHp;
     public bool respawnOnDeath = true;
+    public float respawnDelay = 2.0f;
+
+    public bool IsDead { get; private set; }
 
     private Vector3 _spawnPos;
     private Transform _hpBarFill;
     private Transform _hpBarRoot;
     private Camera _cam;
+    private Animator _anim;
+    private CharacterController _controller;
 
     void Start()
     {
         currentHp = maxHp;
         _spawnPos = transform.position;
         _cam = Camera.main;
+        _anim = GetComponentInChildren<Animator>();
+        _controller = GetComponent<CharacterController>();
         CreateHealthBar();
     }
 
@@ -24,13 +32,16 @@ public class Health : MonoBehaviour
         if (_hpBarRoot != null && _cam != null)
         {
             _hpBarRoot.rotation = _cam.transform.rotation;
-            bool visible = GetComponentInChildren<Renderer>().enabled;
+            Renderer r = GetComponentInChildren<Renderer>();
+            bool visible = !IsDead && r != null && r.enabled;
             _hpBarRoot.gameObject.SetActive(visible);
         }
     }
 
     public void TakeDamage(int damage)
     {
+        if (IsDead) return;
+
         currentHp -= damage;
 
         if (TryGetComponent(out BushStealth stealth))
@@ -39,17 +50,36 @@ public class Health : MonoBehaviour
         UpdateBar();
 
         if (currentHp <= 0)
+            StartCoroutine(DieRoutine());
+    }
+
+    IEnumerator DieRoutine()
+    {
+        IsDead = true;
+        currentHp = 0;
+
+        if (_controller != null) _controller.enabled = false;
+        if (_anim != null)
         {
-            if (respawnOnDeath)
-            {
-                currentHp = maxHp;
-                transform.position = _spawnPos;
-                UpdateBar();
-            }
-            else
-            {
-                Destroy(gameObject);
-            }
+            _anim.SetBool("isMoving", false);
+            _anim.SetBool("isDead", true);
+        }
+
+        yield return new WaitForSeconds(respawnDelay);
+
+        if (respawnOnDeath)
+        {
+            currentHp = maxHp;
+            transform.position = _spawnPos;
+            UpdateBar();
+
+            if (_anim != null) _anim.SetBool("isDead", false);
+            if (_controller != null) _controller.enabled = true;
+            IsDead = false;
+        }
+        else
+        {
+            Destroy(gameObject);
         }
     }
 
