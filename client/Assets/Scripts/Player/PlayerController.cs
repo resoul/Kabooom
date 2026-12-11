@@ -46,6 +46,11 @@ public class PlayerController : MonoBehaviour
     void Shoot()
     {
         Vector3 spawnPos = transform.position + Vector3.up * 0.9f + transform.forward * 0.7f;
-        Instantiate(bulletPrefab, spawnPos, transform.rotation);
+        GameObject b = Instantiate(bulletPrefab, spawnPos, transform.rotation);
+        if (b.TryGetComponent(out Bullet bullet))
+            bullet.owner = gameObject;
+
+        if (TryGetComponent(out BushStealth stealth))
+            stealth.RevealTemporarily(1.5f);
     }
 }

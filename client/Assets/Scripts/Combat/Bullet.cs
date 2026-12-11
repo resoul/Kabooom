@@ -4,6 +4,9 @@ public class Bullet : MonoBehaviour
 {
     public float speed = 18f;
     public float maxRange = 10f;
+    public int damage = 600;
+    [HideInInspector] public GameObject owner;
+
     private Vector3 _startPos;
 
     void Start() => _startPos = transform.position;
@@ -17,7 +20,12 @@ public class Bullet : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
-        if (!other.isTrigger && !other.CompareTag("Player"))
-            Destroy(gameObject);
+        if (other.isTrigger || other.gameObject == owner)
+            return;
+
+        if (other.TryGetComponent(out Health targetHealth))
+            targetHealth.TakeDamage(damage);
+
+        Destroy(gameObject);
     }
 }
