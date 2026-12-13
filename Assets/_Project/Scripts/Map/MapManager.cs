@@ -9,6 +9,7 @@ public class MapManager : MonoBehaviour
 
     public bool buildOnAwake = true;
     public bool setupCamera = true;
+    public bool buildNavMesh = true;
 
     [Tooltip("0 = random map every time. Any other number = always the same map.")]
     public int seed;
@@ -21,6 +22,11 @@ public class MapManager : MonoBehaviour
     void Awake()
     {
         if (buildOnAwake) Build();
+    }
+
+    void OnDestroy()
+    {
+        MapNavMesh.Clear();
     }
 
     [ContextMenu("Build Map")]
@@ -56,6 +62,7 @@ public class MapManager : MonoBehaviour
         CurrentGrid = grid;
 
         MapBuilder.Build(grid, baseMaterial, setupCamera);
+        if (buildNavMesh) MapNavMesh.Build(grid, config.playerRadius + 0.05f);
         Debug.Log("MapManager: built '" + config.map.name + "' " + grid.Cols + "x" + grid.Rows + ", seed " + s);
 
         if (respawnPlayers && Application.isPlaying)

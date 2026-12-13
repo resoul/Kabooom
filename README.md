@@ -13,12 +13,17 @@ Assets/
         PlayerSpawner.cs
         PlayerIdentity.cs
         SpawnPoint.cs
+        BotBrain.cs
+        Health.cs
+        PlayerController.cs
+        PlayerInput.cs
       Map/
         MapGrid.cs
         MapGenerator.cs
         MapBuilder.cs
         MapDefinition.cs
         MapManager.cs
+        MapNavMesh.cs
         TileZone.cs
         Editor/
           MapEditorTools.cs
@@ -134,9 +139,36 @@ Right click a generated `MapDefinition` -> `Bake generated map into layout`. It 
 
 Collider objects under `BoomMap/Colliders` have a `TileZone` component with the tile type. Use it to detect grass, water, jump pads and the objective from triggers and raycasts.
 
+## NavMesh
+
+`MapNavMesh` builds a NavMesh at runtime right after the map is built (`MapManager.buildNavMesh`). No AI Navigation package is needed, only the built-in NavMesh API.
+
+- The floor is one walkable box. Every blocking tile (crates, barrels, walls, water, wagon) is merged into rectangles and added as a "Not Walkable" modifier volume.
+- Grass, jump pads and the objective stay walkable.
+- Agent radius is `GameModeConfig.playerRadius + 0.05`, so 1-cell corridors stay passable.
+- `MapNavMesh.Ready` tells bots the NavMesh exists. `MapNavMesh.TryRandomPoint` returns a random walkable point.
+- The NavMesh is rebuilt on every map rebuild and removed when `MapManager` is destroyed.
+
+## Fighters, humans and bots
+
+`PlayerSpawner` builds every fighter the same way, then decides the role:
+
+1. Create the fighter (`GameModeConfig.playerPrefab`, or a default capsule on an empty root with its pivot at the feet).
+2. Make sure it has `CharacterController`, `PlayerIdentity` and `Health`.
+3. If the spawn index equals `GameModeConfig.humanIndex`: tag `Player`, add `PlayerController`, remove any bot components. `PlayerSpawner.Human` points to it.
+4. Otherwise: add `BotBrain` (it brings a `NavMeshAgent`), remove `PlayerController`, tag stays `Untagged`.
+
+Spawn index order: team 0 players first, then team 1. In free for all it is the spawn slot order. `humanIndex = -1` makes everyone a bot.
+
+`PlayerIdentity.All` is a registry of every living fighter. `IsEnemyOf` compares team ids. In free for all every fighter has its own team id.
+
+`BotBrain` currently does: find the nearest living enemy in `detectRange`, chase it until `stopDistance`, otherwise roam to random NavMesh points. It uses the NavMeshAgent only for pathing and moves with the `CharacterController`.
+
 ## Known limitations
 
 - Water blocks players, but bullets are not yet ignoring it. Needs a layer or a `TileZone` check in projectile code.
+- Bots do not shoot yet and have no line of sight check.
+- Grass hiding (`BushStealth`) still expects a `Bush` component and does nothing on generated maps.
 - Objective, jump pads and power cubes are only placed on the map, gameplay is not implemented.
 - The camera set up by `MapBuilder` is an overview camera, not the gameplay camera.
 - Materials are created at runtime. If they look pink, assign a URP Lit material to `Map Manager -> Base Material`.

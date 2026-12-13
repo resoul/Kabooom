@@ -1,12 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class PlayerSpawner : MonoBehaviour
 {
     public GameModeConfig config;
     public bool spawnOnStart = true;
 
+    public Transform Human { get; private set; }
+
     const string ContainerName = "SpawnedPlayers";
+    const string PlayerTag = "Player";
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
 
@@ -55,13 +59,14 @@ public class PlayerSpawner : MonoBehaviour
     [ContextMenu("Clear Players")]
     public void ClearPlayers()
     {
+        Human = null;
+
         Transform existing = transform.Find(ContainerName);
         if (existing == null) return;
 
         existing.name = ContainerName + "_Old";
-
-        if (Application.isPlaying) Destroy(existing.gameObject);
-        else DestroyImmediate(existing.gameObject);
+        existing.gameObject.SetActive(false);
+        Dispose(existing.gameObject);
     }
 
     static List<SpawnPoint> Collect(SpawnPoint[] all, int teamId, int count)
@@ -82,38 +87,77 @@ public class PlayerSpawner : MonoBehaviour
 
     void Spawn(Transform parent, SpawnPoint point, int teamId, int totalTeams, int index)
     {
-        GameObject player;
+        GameObject player = config.playerPrefab != null
+            ? Instantiate(config.playerPrefab, point.transform.position, point.transform.rotation, parent)
+            : CreateDefaultPlayer(parent, point.transform.position);
 
-        if (config.playerPrefab != null)
-        {
-            player = Instantiate(config.playerPrefab, point.transform.position, point.transform.rotation, parent);
-        }
-        else
-        {
-            player = CreateDefaultPlayer(parent, point.transform.position);
-        }
+        bool human = index == config.humanIndex;
+        player.name = (human ? "Human_T" : "Bot_T") + teamId + "_" + index;
 
-        player.name = "Player_T" + teamId + "_" + index;
+        EnsureController(player);
 
         var identity = player.GetComponent<PlayerIdentity>();
         if (identity == null) identity = player.AddComponent<PlayerIdentity>();
         identity.teamId = teamId;
         identity.slot = point.slot;
+        identity.isBot = !human;
+
+        if (player.GetComponent<Health>() == null) player.AddComponent<Health>();
+
+        if (human) SetupHuman(player);
+        else SetupBot(player);
 
         ApplyColor(player, config.GetColor(teamId, totalTeams));
     }
 
+    void SetupHuman(GameObject player)
+    {
+        var brain = player.GetComponent<BotBrain>();
+        if (brain != null) Dispose(brain);
+
+        var agent = player.GetComponent<NavMeshAgent>();
+        if (agent != null) Dispose(agent);
+
+        player.tag = PlayerTag;
+        if (player.GetComponent<PlayerController>() == null) player.AddComponent<PlayerController>();
+        Human = player.transform;
+    }
+
+    void SetupBot(GameObject player)
+    {
+        var controller = player.GetComponent<PlayerController>();
+        if (controller != null) Dispose(controller);
+
+        player.tag = "Untagged";
+        if (player.GetComponent<BotBrain>() == null) player.AddComponent<BotBrain>();
+    }
+
+    void EnsureController(GameObject player)
+    {
+        if (player.TryGetComponent(out CharacterController _)) return;
+
+        var cc = player.AddComponent<CharacterController>();
+        cc.height = config.playerHeight;
+        cc.radius = config.playerRadius;
+        cc.center = new Vector3(0f, config.playerHeight / 2f, 0f);
+    }
+
     GameObject CreateDefaultPlayer(Transform parent, Vector3 position)
     {
-        GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        capsule.transform.SetParent(parent, false);
+        var root = new GameObject("Fighter");
+        root.transform.SetParent(parent, false);
+        root.transform.position = position;
 
         float height = config.playerHeight;
         float radius = config.playerRadius;
 
-        capsule.transform.position = position + Vector3.up * (height / 2f);
-        capsule.transform.localScale = new Vector3(radius * 2f, height / 2f, radius * 2f);
-        return capsule;
+        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.name = "Model";
+        Dispose(body.GetComponent<Collider>());
+        body.transform.SetParent(root.transform, false);
+        body.transform.localPosition = new Vector3(0f, height / 2f, 0f);
+        body.transform.localScale = new Vector3(radius * 2f, height / 2f, radius * 2f);
+        return root;
     }
 
     static void ApplyColor(GameObject player, Color color)
@@ -124,5 +168,11 @@ public class PlayerSpawner : MonoBehaviour
 
         foreach (Renderer rend in player.GetComponentsInChildren<Renderer>())
             rend.SetPropertyBlock(block);
+    }
+
+    static void Dispose(Object target)
+    {
+        if (Application.isPlaying) Destroy(target);
+        else DestroyImmediate(target);
     }
 }

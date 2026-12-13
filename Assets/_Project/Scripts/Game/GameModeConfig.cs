@@ -22,6 +22,10 @@ public class GameModeConfig : ScriptableObject
     [Header("Free For All")]
     public int freeForAllPlayers = 10;
 
+    [Header("Human Player")]
+    [Tooltip("Index of the human-controlled fighter in spawn order. -1 = everyone is a bot.")]
+    public int humanIndex = 0;
+
     [Header("Player")]
     public GameObject playerPrefab;
     public float playerHeight = 0.85f;
