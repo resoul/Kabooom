@@ -22,9 +22,14 @@ public class PlayerController : MonoBehaviour
     {
         if (_isDead) return;
 
-        HandleActions();
+        bool isBusy = IsPlayingAction();
 
-        Vector2 input = PlayerInput.GetMove();
+        if (!isBusy)
+        {
+            HandleActions();
+        }
+
+        Vector2 input = isBusy ? Vector2.zero : PlayerInput.GetMove();
         Vector3 dir = new Vector3(input.x, 0f, input.y);
 
         if (_cc.isGrounded && _verticalVelocity < 0f)
@@ -37,7 +42,7 @@ public class PlayerController : MonoBehaviour
 
         _cc.Move(move * Time.deltaTime);
 
-        if (dir.sqrMagnitude > 0.01f)
+        if (!isBusy && dir.sqrMagnitude > 0.01f)
         {
             Quaternion look = Quaternion.LookRotation(dir);
             transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
@@ -45,6 +50,16 @@ public class PlayerController : MonoBehaviour
 
         if (_anim != null)
             _anim.SetFloat("Speed", dir.magnitude);
+    }
+
+    private bool IsPlayingAction()
+    {
+        if (_anim == null) return false;
+
+        AnimatorStateInfo current = _anim.GetCurrentAnimatorStateInfo(0);
+        AnimatorStateInfo next = _anim.GetNextAnimatorStateInfo(0);
+
+        return current.IsTag("Action") || (_anim.IsInTransition(0) && next.IsTag("Action"));
     }
 
     private void HandleActions()
