@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
@@ -9,6 +10,7 @@ public class PlayerController : MonoBehaviour
     private CharacterController _cc;
     private Animator _anim;
     private float _verticalVelocity;
+    private bool _isDead;
 
     void Awake()
     {
@@ -18,6 +20,10 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (_isDead) return;
+
+        HandleActions();
+
         Vector2 input = PlayerInput.GetMove();
         Vector3 dir = new Vector3(input.x, 0f, input.y);
 
@@ -39,5 +45,23 @@ public class PlayerController : MonoBehaviour
 
         if (_anim != null)
             _anim.SetFloat("Speed", dir.magnitude);
+    }
+
+    private void HandleActions()
+    {
+        var kb = Keyboard.current;
+        if (kb == null || _anim == null) return;
+
+        if (kb.digit1Key.wasPressedThisFrame) _anim.SetTrigger("UseItem");
+        if (kb.digit2Key.wasPressedThisFrame) _anim.SetTrigger("SpawnGround");
+        if (kb.digit3Key.wasPressedThisFrame) _anim.SetTrigger("Interact");
+        if (kb.digit4Key.wasPressedThisFrame) _anim.SetTrigger("HitA");
+        if (kb.digit5Key.wasPressedThisFrame) _anim.SetTrigger("HitB");
+
+        if (kb.digit6Key.wasPressedThisFrame)
+        {
+            _isDead = true;
+            _anim.SetTrigger("Death");
+        }
     }
 }
