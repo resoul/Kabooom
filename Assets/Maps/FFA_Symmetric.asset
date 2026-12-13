@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0133d69b944cb4a949e81dfdbc840c18, type: 3}
+  m_Name: FFA_Symmetric
+  m_EditorClassIdentifier: Assembly-CSharp::MapDefinition
+  modeType: 1
+  source: 1
+  layout: 
+  generation:
+    cols: 60
+    rows: 60
+    symmetry: 5
+    teamMatch: 1
+    playersPerTeam: 3
+    ffaPlayers: 10
+    spawnClearRadius: 3
+    grassBlobs: 5
+    grassSize: 30
+    waterBlobs: 3
+    waterSize: 12
+    crateRects: 3
+    crateMin: 1
+    crateMax: 3
+    wallRects: 6
+    wallMin: 1
+    wallMax: 5
+    steelLines: 0
+    steelLength: 0
+    barrels: 5
+    powerCrates: 8
+    jumpPads: 0
+    flowers: 0
+    centerObjective: 1
+    objectiveRadius: 4
+  bakeSeed: 0

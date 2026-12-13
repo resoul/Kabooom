@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0133d69b944cb4a949e81dfdbc840c18, type: 3}
+  m_Name: Boomer3v3_Layout
+  m_EditorClassIdentifier: Assembly-CSharp::MapDefinition
+  modeType: 0
+  source: 0
+  layout: 'BB......1.2.3...GGGO
+
+    BB..............GGGO
+
+    ........GG......GG.O
+
+    ........GG.........O
+
+    GG....xCCC..........
+
+    CC..................
+
+    ....................
+
+    ....................
+
+    ...........GGGGG....
+
+    ...GGG....GGGGGGG...
+
+    ...GGG...GGGGGGGGG..
+
+    ...RRx..GGGGCCCGGG..
+
+    ........GGGGG...GGGG
+
+    GGGGG...GSSG....GGGG
+
+    GGGGGG........RRGGGG
+
+    GGGGGG...VV.....GGGG
+
+    GGGGRR...VV...GGGGGG
+
+    GGGG..........GGGGGG
+
+    GGGG.....GSSG..GGGGG
+
+    GGGG.....GGGG.......
+
+    .GGGGCCCGGGGG.xRR...
+
+    ..GGGGGGGGGGG.GGG...
+
+    ..GGGGGGGGGG..GGG...
+
+    ...GGGGGGGG...GGG...
+
+    ....GGGGGG..........
+
+    ....................
+
+    ..................CC
+
+    ..........CCCx....GG
+
+    ..........GGG.......
+
+    O.........GGG.......
+
+    OGGG..............BB
+
+    OGGG...a.b.c......BB'
+  generation:
+    cols: 20
+    rows: 32
+    symmetry: 3
+    teamMatch: 1
+    playersPerTeam: 3
+    ffaPlayers: 10
+    spawnClearRadius: 2
+    grassBlobs: 5
+    grassSize: 22
+    waterBlobs: 2
+    waterSize: 6
+    crateRects: 3
+    crateMin: 1
+    crateMax: 3
+    wallRects: 2
+    wallMin: 1
+    wallMax: 3
+    steelLines: 2
+    steelLength: 3
+    barrels: 2
+    powerCrates: 0
+    jumpPads: 1
+    flowers: 3
+    centerObjective: 0
+    objectiveRadius: 3
+  bakeSeed: 0
