@@ -64,7 +64,7 @@ PrefabInstance:
       addedObject: {fileID: 5599317943535578108}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c2f9ef075ad3346438fb492df87f4738, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 6693819128569320691}
+      addedObject: {fileID: 8274983337567601531}
   m_SourcePrefab: {fileID: 100100000, guid: c2f9ef075ad3346438fb492df87f4738, type: 3}
 --- !u!1 &4352115405079540956 stripped
 GameObject:
@@ -118,7 +118,7 @@ CharacterController:
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 1, z: 0}
---- !u!114 &6693819128569320691
+--- !u!114 &8274983337567601531
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ MonoBehaviour:
   m_GameObject: {fileID: 4352115405079540956}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1b0eea3eb0d014d7884ab4c144eccdcf, type: 3}
+  m_Script: {fileID: 11500000, guid: e2db400081ec465f8075e7eae529690c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
-  moveSpeed: 5
-  rotationSpeed: 10
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerController
+  moveSpeed: 6
+  turnSpeed: 14

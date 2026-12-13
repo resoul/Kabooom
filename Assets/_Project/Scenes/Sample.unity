@@ -119,25 +119,11 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &109786042 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 4352115405079540956, guid: 6c01c939a70b8448582108632ee0593f, type: 3}
+--- !u!4 &109786043 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3976116945332547174, guid: 6c01c939a70b8448582108632ee0593f, type: 3}
   m_PrefabInstance: {fileID: 6801774783754216933}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &109786046
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 109786042}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e2db400081ec465f8075e7eae529690c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  moveSpeed: 6
-  turnSpeed: 14
 --- !u!1 &360224615
 GameObject:
   m_ObjectHideFlags: 0
@@ -277,6 +263,7 @@ GameObject:
   - component: {fileID: 993255677}
   - component: {fileID: 993255676}
   - component: {fileID: 993255679}
+  - component: {fileID: 993255680}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -402,6 +389,24 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!114 &993255680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 993255675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36036af4cc1943e6805e37c0c64f7406, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
+  target: {fileID: 109786043}
+  offset: {x: 0, y: 9, z: -6}
+  smoothSpeed: 8
+  clampToMap: 1
+  mapHalfSize: {x: 25, y: 25}
+  margin: 4
 --- !u!1 &1577071718
 GameObject:
   m_ObjectHideFlags: 0
@@ -575,10 +580,7 @@ PrefabInstance:
     - {fileID: 6693819128569320691, guid: 6c01c939a70b8448582108632ee0593f, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 4352115405079540956, guid: 6c01c939a70b8448582108632ee0593f, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 109786046}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6c01c939a70b8448582108632ee0593f, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
