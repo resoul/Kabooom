@@ -1,0 +1,82 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="root" class="heroes">
+        <ui:VisualElement class="heroes__header">
+            <ui:Button name="back-btn" text="BACK" class="heroes__back" />
+            <ui:Label text="SELECT HERO" class="heroes__title" />
+            <ui:Label name="count-label" text="6 HEROES" class="heroes__count" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="heroes__body">
+            <ui:VisualElement name="grid" class="heroes__grid" />
+
+            <ui:VisualElement class="hero-detail">
+                <ui:VisualElement class="hero-detail__top">
+                    <ui:VisualElement name="detail-avatar" class="hero-detail__avatar">
+                        <ui:VisualElement name="detail-capsule" class="hero-detail__capsule" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="hero-detail__titles">
+                        <ui:Label name="detail-role" text="FIGHTER" class="hero-detail__role" />
+                        <ui:Label name="detail-name" text="BLAZE" class="hero-detail__name" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:Label name="detail-desc" text="" class="hero-detail__desc" />
+
+                <ui:VisualElement class="stats">
+                    <ui:VisualElement class="stat">
+                        <ui:VisualElement class="stat__row">
+                            <ui:Label text="HEALTH" class="stat__label" />
+                            <ui:Label name="stat-hp-val" text="3400" class="stat__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat__track">
+                            <ui:VisualElement name="stat-hp-fill" class="stat__fill" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="stat">
+                        <ui:VisualElement class="stat__row">
+                            <ui:Label text="WALK SPEED" class="stat__label" />
+                            <ui:Label name="stat-spd-val" text="3.5" class="stat__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat__track">
+                            <ui:VisualElement name="stat-spd-fill" class="stat__fill" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="stat">
+                        <ui:VisualElement class="stat__row">
+                            <ui:Label text="DAMAGE" class="stat__label" />
+                            <ui:Label name="stat-dmg-val" text="680" class="stat__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat__track">
+                            <ui:VisualElement name="stat-dmg-fill" class="stat__fill" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="stat">
+                        <ui:VisualElement class="stat__row">
+                            <ui:Label text="RANGE" class="stat__label" />
+                            <ui:Label name="stat-rng-val" text="2.2" class="stat__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat__track">
+                            <ui:VisualElement name="stat-rng-fill" class="stat__fill" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="stat">
+                        <ui:VisualElement class="stat__row">
+                            <ui:Label text="STAMINA" class="stat__label" />
+                            <ui:Label name="stat-stm-val" text="3 strikes" class="stat__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat__track">
+                            <ui:VisualElement name="stat-stm-fill" class="stat__fill stat__fill--stamina" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:Label name="detail-weapon" text="" class="hero-detail__weapon" />
+                <ui:Button name="select-btn" text="SELECT" class="hero-detail__select" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

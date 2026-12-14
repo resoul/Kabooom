@@ -1,0 +1,118 @@
+.maps {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(18, 20, 28);
+    padding: 40px 64px 92px 64px;
+}
+
+.maps__header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+}
+
+.maps__back {
+    background-color: rgb(32, 36, 50);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    color: rgb(255, 255, 255);
+    font-size: 15px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    padding: 12px 24px;
+}
+
+.maps__back:hover {
+    background-color: rgb(42, 47, 64);
+    border-color: rgba(250, 176, 127, 0.6);
+}
+
+.maps__title {
+    font-size: 28px;
+    letter-spacing: 5px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.maps__count {
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.55);
+    -unity-font-style: bold;
+}
+
+.maps__grid {
+    flex-grow: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+}
+
+.map-card {
+    width: 31%;
+    min-width: 320px;
+    min-height: 190px;
+    margin-right: 2%;
+    margin-bottom: 22px;
+    background-color: rgb(26, 29, 40);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 24px 26px;
+    align-items: flex-start;
+    justify-content: space-between;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+
+.map-card:hover {
+    background-color: rgb(34, 38, 52);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.map-card--selected {
+    border-color: rgb(250, 176, 127);
+    background-color: rgb(36, 39, 54);
+}
+
+.map-card__top {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.map-card__mode {
+    font-size: 13px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    color: rgb(18, 20, 28);
+    background-color: rgb(250, 176, 127);
+    padding: 5px 12px;
+    border-radius: 6px;
+}
+
+.map-card__players {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+    -unity-font-style: bold;
+}
+
+.map-card__name {
+    font-size: 24px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+.map-card__desc {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.68);
+    white-space: normal;
+}

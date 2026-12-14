@@ -1,0 +1,53 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="root" class="hud">
+        <ui:VisualElement class="hud__top">
+            <ui:VisualElement class="hud__spacer" />
+
+            <ui:VisualElement class="scoreboard">
+                <ui:VisualElement class="scoreboard__team scoreboard__team--blue">
+                    <ui:Label text="YOU" class="scoreboard__tag" />
+                    <ui:Label name="score-blue" text="12" class="scoreboard__score" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="scoreboard__center">
+                    <ui:Label name="timer" text="02:15" class="scoreboard__timer" />
+                    <ui:Label name="goal" text="FIRST TO 20" class="scoreboard__goal" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="scoreboard__team scoreboard__team--red">
+                    <ui:Label name="score-red" text="9" class="scoreboard__score" />
+                    <ui:Label text="ENEMY" class="scoreboard__tag" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="hud__top-right">
+                <ui:Button name="finish-btn" text="END MATCH" class="hud__exit" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="hud__center">
+            <ui:Label name="banner" text="" class="hud__banner" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="hud__bottom">
+            <ui:VisualElement class="hud__hero-pill">
+                <ui:VisualElement name="hero-dot" class="hud__hero-dot" />
+                <ui:VisualElement class="hud__hero-meta">
+                    <ui:Label name="hero-name" text="KNIGHT" class="hud__hero-name" />
+                    <ui:Label name="hero-hp" text="5200 / 5200 HP" class="hud__hero-hp" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:Button name="super-btn" class="super-btn">
+                <ui:VisualElement class="super-btn__inner">
+                    <ui:Label name="super-label" text="SUPER" class="super-btn__title" />
+                    <ui:Label name="super-timer" text="15s" class="super-btn__timer" />
+                    <ui:VisualElement class="super-btn__track">
+                        <ui:VisualElement name="super-fill" class="super-btn__fill" />
+                    </ui:VisualElement>
+                    <ui:Label text="[Q]" class="super-btn__key" />
+                </ui:VisualElement>
+            </ui:Button>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,233 @@
+.hud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 28px 48px 92px 48px;
+    justify-content: space-between;
+}
+
+.hud__top {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+
+.hud__spacer {
+    width: 160px;
+}
+
+.hud__top-right {
+    width: 160px;
+    align-items: flex-end;
+}
+
+.hud__exit {
+    background-color: rgba(18, 20, 28, 0.78);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 13px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    padding: 10px 16px;
+}
+
+.hud__exit:hover {
+    background-color: rgba(34, 38, 52, 0.92);
+    border-color: rgba(250, 176, 127, 0.6);
+}
+
+.scoreboard {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(18, 20, 28, 0.85);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    padding: 10px 22px;
+}
+
+.scoreboard__team {
+    flex-direction: row;
+    align-items: center;
+    min-width: 110px;
+}
+
+.scoreboard__team--blue {
+    justify-content: flex-start;
+}
+
+.scoreboard__team--red {
+    justify-content: flex-end;
+}
+
+.scoreboard__tag {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.6);
+    -unity-font-style: bold;
+}
+
+.scoreboard__score {
+    font-size: 32px;
+    -unity-font-style: bold;
+    margin-left: 12px;
+    margin-right: 12px;
+}
+
+.scoreboard__team--blue .scoreboard__score {
+    color: rgb(96, 168, 255);
+}
+
+.scoreboard__team--red .scoreboard__score {
+    color: rgb(245, 92, 100);
+}
+
+.scoreboard__center {
+    align-items: center;
+    padding-left: 24px;
+    padding-right: 24px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.scoreboard__timer {
+    font-size: 24px;
+    letter-spacing: 2px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.scoreboard__goal {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.5);
+    margin-top: 2px;
+}
+
+.hud__center {
+    align-items: center;
+    justify-content: center;
+}
+
+.hud__banner {
+    font-size: 84px;
+    letter-spacing: 8px;
+    color: rgb(250, 176, 127);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+.hud__bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+
+.hud__hero-pill {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(18, 20, 28, 0.85);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 12px 18px;
+}
+
+.hud__hero-dot {
+    width: 24px;
+    height: 38px;
+    border-radius: 12px;
+    background-color: rgb(250, 176, 127);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.35);
+    margin-right: 14px;
+}
+
+.hud__hero-name {
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.hud__hero-hp {
+    font-size: 13px;
+    color: rgb(110, 225, 145);
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.super-btn {
+    width: 136px;
+    height: 136px;
+    border-radius: 68px;
+    background-color: rgba(26, 29, 40, 0.9);
+    border-width: 4px;
+    border-color: rgba(255, 255, 255, 0.18);
+    align-items: center;
+    justify-content: center;
+    transition-property: scale, border-color, background-color;
+    transition-duration: 0.15s;
+}
+
+.super-btn--ready {
+    border-color: rgb(245, 200, 90);
+    background-color: rgba(58, 46, 22, 0.95);
+}
+
+.super-btn--ready:hover {
+    scale: 1.06 1.06;
+    background-color: rgba(78, 62, 28, 0.98);
+}
+
+.super-btn__inner {
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+}
+
+.super-btn__title {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.75);
+    -unity-font-style: bold;
+}
+
+.super-btn--ready .super-btn__title {
+    color: rgb(245, 200, 90);
+}
+
+.super-btn__timer {
+    font-size: 22px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+    margin-top: 2px;
+    margin-bottom: 6px;
+}
+
+.super-btn__track {
+    width: 72px;
+    height: 5px;
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.15);
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+
+.super-btn__fill {
+    width: 0%;
+    height: 100%;
+    background-color: rgb(245, 200, 90);
+}
+
+.super-btn__key {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.5);
+    -unity-font-style: bold;
+}

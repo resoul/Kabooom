@@ -17,6 +17,16 @@ public static class UIDevSceneCreator
         string themePath = UiFolder + "/UnityDefaultRuntimeTheme.tss";
         string settingsPath = UiFolder + "/PanelSettings.asset";
 
+        var lobbyTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UiFolder + "/Lobby/LobbyView.uxml");
+        var lobbyStyle = AssetDatabase.LoadAssetAtPath<StyleSheet>(UiFolder + "/Lobby/LobbyView.uss");
+        var heroTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UiFolder + "/HeroSelect/HeroSelectView.uxml");
+        var heroStyle = AssetDatabase.LoadAssetAtPath<StyleSheet>(UiFolder + "/HeroSelect/HeroSelectView.uss");
+        var mapTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UiFolder + "/MapSelect/MapSelectView.uxml");
+        var mapStyle = AssetDatabase.LoadAssetAtPath<StyleSheet>(UiFolder + "/MapSelect/MapSelectView.uss");
+        var hudTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UiFolder + "/BattleHud/BattleHudView.uxml");
+        var hudStyle = AssetDatabase.LoadAssetAtPath<StyleSheet>(UiFolder + "/BattleHud/BattleHudView.uss");
+        var resultTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UiFolder + "/MatchResult/MatchResultView.uxml");
+        var resultStyle = AssetDatabase.LoadAssetAtPath<StyleSheet>(UiFolder + "/MatchResult/MatchResultView.uss");
         var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(treePath);
         var style = AssetDatabase.LoadAssetAtPath<StyleSheet>(stylePath);
         if (tree == null || style == null)
@@ -65,6 +75,16 @@ public static class UIDevSceneCreator
         var document = uiObject.AddComponent<UIDocument>();
         document.panelSettings = settings;
         var controller = uiObject.AddComponent<UIDevController>();
+        controller.lobbyTree = lobbyTree;
+        controller.lobbyStyle = lobbyStyle;
+        controller.heroSelectTree = heroTree;
+        controller.heroSelectStyle = heroStyle;
+        controller.mapSelectTree = mapTree;
+        controller.mapSelectStyle = mapStyle;
+        controller.battleHudTree = hudTree;
+        controller.battleHudStyle = hudStyle;
+        controller.matchResultTree = resultTree;
+        controller.matchResultStyle = resultStyle;
         controller.loadingTree = tree;
         controller.loadingStyle = style;
 

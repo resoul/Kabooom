@@ -1,0 +1,215 @@
+.lobby {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(18, 20, 28);
+    padding: 40px 64px 92px 64px;
+    justify-content: space-between;
+}
+
+.lobby__header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.lobby__brand {
+    flex-direction: column;
+}
+
+.lobby__logo {
+    font-size: 42px;
+    letter-spacing: 8px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.lobby__subtitle {
+    font-size: 14px;
+    letter-spacing: 5px;
+    color: rgb(250, 176, 127);
+    margin-top: 2px;
+}
+
+.lobby__center {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-stage {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgb(26, 29, 40);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 44px 52px;
+    min-width: 760px;
+}
+
+.hero-stage__avatar {
+    width: 180px;
+    height: 220px;
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 2px;
+    border-color: rgba(250, 176, 127, 0.5);
+    align-items: center;
+    justify-content: center;
+    margin-right: 44px;
+}
+
+.hero-stage__capsule {
+    width: 76px;
+    height: 128px;
+    border-radius: 38px;
+    background-color: rgb(250, 176, 127);
+    border-width: 4px;
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.hero-stage__info {
+    flex-grow: 1;
+    max-width: 440px;
+    align-items: flex-start;
+}
+
+.tag {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: rgb(250, 176, 127);
+    background-color: rgba(250, 176, 127, 0.14);
+    padding: 5px 12px;
+    border-radius: 6px;
+    -unity-font-style: bold;
+    margin-bottom: 12px;
+}
+
+.hero-stage__name {
+    font-size: 44px;
+    letter-spacing: 3px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+    margin-bottom: 10px;
+}
+
+.hero-stage__desc {
+    font-size: 18px;
+    color: rgba(255, 255, 255, 0.72);
+    white-space: normal;
+    margin-bottom: 24px;
+}
+
+.lobby__footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.map-pill {
+    background-color: rgb(26, 29, 40);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 14px 22px;
+    min-width: 380px;
+    transition-property: background-color, border-color;
+    transition-duration: 0.15s;
+}
+
+.map-pill:hover {
+    background-color: rgb(34, 38, 52);
+    border-color: rgba(250, 176, 127, 0.6);
+}
+
+.map-pill__content {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+}
+
+.map-pill__mode {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(18, 20, 28);
+    background-color: rgb(250, 176, 127);
+    padding: 8px 14px;
+    border-radius: 8px;
+    margin-right: 18px;
+}
+
+.map-pill__texts {
+    flex-grow: 1;
+    align-items: flex-start;
+}
+
+.map-pill__name {
+    font-size: 20px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.map-pill__meta {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.6);
+    margin-top: 2px;
+}
+
+.map-pill__action {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: rgb(250, 176, 127);
+    -unity-font-style: bold;
+    margin-left: 18px;
+}
+
+.btn {
+    border-width: 0;
+    border-radius: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    transition-property: background-color, scale;
+    transition-duration: 0.12s;
+}
+
+.btn--secondary {
+    background-color: rgb(32, 36, 50);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    color: rgb(255, 255, 255);
+    font-size: 16px;
+    padding: 14px 26px;
+}
+
+.btn--secondary:hover {
+    background-color: rgb(42, 47, 64);
+    border-color: rgba(250, 176, 127, 0.6);
+}
+
+.btn--ghost {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: rgb(255, 255, 255);
+    font-size: 14px;
+    padding: 10px 20px;
+}
+
+.btn--ghost:hover {
+    background-color: rgba(250, 176, 127, 0.22);
+}
+
+.btn--play {
+    background-color: rgb(250, 176, 127);
+    color: rgb(18, 20, 28);
+    font-size: 26px;
+    letter-spacing: 5px;
+    padding: 20px 64px;
+    border-radius: 14px;
+}
+
+.btn--play:hover {
+    background-color: rgb(255, 194, 152);
+    scale: 1.03 1.03;
+}

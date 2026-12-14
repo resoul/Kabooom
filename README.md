@@ -7,6 +7,12 @@ Brawl Stars-like game in Unity 6. This README describes the map system and how i
 ```
 Assets/
   _Project/
+    Configs/
+      Mode_3v3.asset
+      Mode_FFA10.asset
+    Scenes/
+      Battle.unity
+      UIDev.unity
     Scripts/
       Game/
         GameModeConfig.cs
@@ -21,6 +27,8 @@ Assets/
         Health.cs
         GrassStealth.cs
         ZoneController.cs
+        MatchController.cs
+        LoadingScreen.cs
         PlayerController.cs
         PlayerInput.cs
       Map/
@@ -32,11 +40,20 @@ Assets/
         MapNavMesh.cs
         MapQuery.cs
         TileZone.cs
+        GrassFader.cs
         Editor/
           MapEditorTools.cs
-    Configs/
-      Mode_3v3.asset
-      Mode_FFA10.asset
+      UI/
+        LoadingView.cs
+        UIDevController.cs
+        Editor/
+          UIDevSceneCreator.cs
+    UI/
+      PanelSettings.asset
+      UnityDefaultRuntimeTheme.tss
+      Loading/
+        LoadingView.uxml
+        LoadingView.uss
   Maps/
     Boomer3v3_Layout.asset
     Gen3v3.asset
@@ -45,7 +62,7 @@ Assets/
     FFA_Symmetric.asset
 ```
 
-`MapEditorTools.cs` must stay inside a folder named `Editor`, otherwise player builds fail.
+Editor scripts (`MapEditorTools.cs`, `UIDevSceneCreator.cs`) must stay inside folders named `Editor`, otherwise player builds fail.
 
 ## How it works
 
@@ -57,7 +74,7 @@ MapDefinition  --(layout text or generator params + seed)-->  MapGrid  --MapBuil
 2. **MapGrid** is pure data: a grid of `Tile` values plus a list of spawn cells. It has no Unity types, so the same code can run on a server.
 3. **MapGenerator** turns generator parameters and a seed into a `MapGrid`. Same seed always gives the same map on every platform.
 4. **MapBuilder** turns a `MapGrid` into scene objects under a root called `BoomMap`: merged meshes per tile type, merged box colliders, floor collider, invisible boundary walls, `SpawnPoint` objects and the overview camera.
-5. **MapManager** glues it together. It reads the map from `GameModeConfig.map`, builds it in `Awake` (before `PlayerSpawner.Start`) and can rebuild it with `NewMatch()`.
+5. **MapManager** glues it together. It reads the map from `GameModeConfig.map`, builds it in `Awake` (in Play mode asynchronously with `LoadingScreen` when `showLoadingScreen` is enabled), configures `ZoneController` or `MatchController`, and can rebuild everything with `NewMatch()`.
 6. **PlayerSpawner** finds the `SpawnPoint` objects and spawns players.
 
 ## Scene setup
@@ -73,7 +90,7 @@ First time in a new project: `Tools -> Boomer -> Create Default Maps` creates th
 
 `GameModeConfig` holds the mode, the map and the player counts.
 
-- `TeamMatch`: `Team Count`, `Players Per Team`. Teams get their spawns from the map.
+- `TeamMatch`: `Team Count`, `Players Per Team`. Teams get their spawns from the map. `MapManager` attaches `MatchController`, which runs a pre-match `countdownSeconds` countdown, tracks kills per team up to `killsToWin`, and ends the match when `matchDuration` expires.
 - `FreeForAll`: `Free For All Players`. Uses spawns that belong to no team.
 
 For generated maps the player counts and mode are copied from the config into the generator, so changing the config is enough.
@@ -199,7 +216,13 @@ Grass is decided from the map grid, not from physics triggers. `MapQuery` conver
 - A concealed fighter is visible to an observer only if: they are on the same team, or the observer is within `revealRadius` (2.5), or the fighter shot or took damage in the last `actionRevealTime` seconds.
 - On screen, renderers and the health bar of a concealed enemy are switched off. The viewer is the living human fighter. If the human is dead, everyone is shown.
 - Bots and the human auto-aim use the same rule, so nobody targets what they cannot see. Bullets still fly through grass and hit what is inside.
-- Grass is drawn lower than walls (0.65 high) so fighters standing in it still show above it.
+- Grass is drawn at `playerHeight + MapBuilder.GrassHeightMargin` so fighters standing in it still show above it.
+- `GrassFader` fades grass chunks around visible fighters (`fadeRadius`, `fadeFalloff`, `fadedAlpha`, `fadeSpeed`) using `MapManager.grassFadeMaterial` (or a generated transparent material).
+
+## Loading screen and UI
+
+- `LoadingScreen` is an IMGUI overlay driven by `MapManager` during `LoadRoutine` (controlled by `showLoadingScreen` and `minLoadingTime`), showing progress and gameplay tips while blocking countdown input (`LoadingScreen.Blocking`).
+- `Assets/_Project/UI/Loading/` contains a UI Toolkit version (`LoadingView.uxml`, `LoadingView.uss`, `LoadingView.cs`) for testing in `Assets/_Project/Scenes/UIDev.unity` via `UIDevController`. Use `Tools -> UI -> Create UI Dev Scene` to recreate the UI dev scene and `PanelSettings.asset`.
 
 ## Gas zone
 
@@ -213,11 +236,8 @@ Grass is decided from the map grid, not from physics triggers. `MapQuery` conver
 
 ## Known limitations
 
-- Water blocks players, but bullets are not yet ignoring it. Needs a layer or a `TileZone` check in projectile code.
 - Bots chase, strafe, dodge bullets, shoot and avoid the gas. They do not retreat at low health or hide in grass on purpose.
-- Grass does not fade around the player yet.
 - Shooting input is mouse and keyboard only. Touch controls are not implemented.
 - Objective, jump pads and power cubes are only placed on the map, gameplay is not implemented.
-- The camera set up by `MapBuilder` is an overview camera, not the gameplay camera.
-- Materials are created at runtime. If they look pink, assign a URP Lit material to `Map Manager -> Base Material`.
+- Materials are created at runtime. If they look pink, assign a URP Lit material to `Map Manager -> Base Material` (and a transparent URP Lit material to `Grass Fade Material`).
 - Layout text supports up to 2 teams and 9 slots per team.
