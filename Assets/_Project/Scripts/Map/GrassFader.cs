@@ -19,14 +19,25 @@ public class GrassFader : MonoBehaviour
     [Tooltip("Fade speed in alpha units per second.")]
     public float fadeSpeed = 8f;
 
+    [Tooltip("Vertical scale multiplier when using a grass prefab.")]
+    public float prefabHeightMultiplier = 1.75f;
+
     const float OpaqueThreshold = 0.999f;
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
 
+    sealed class RendererSlot
+    {
+        public Renderer renderer;
+        public Material opaqueMat;
+        public Material fadeMat;
+        public Color baseColor;
+    }
+
     sealed class Chunk
     {
-        public MeshRenderer renderer;
+        public readonly List<RendererSlot> renderers = new List<RendererSlot>();
         public readonly List<Vector3> cells = new List<Vector3>();
         public float alpha = 1f;
         public bool transparent;
@@ -34,26 +45,39 @@ public class GrassFader : MonoBehaviour
 
     readonly List<Chunk> chunks = new List<Chunk>();
     readonly List<Vector3> focus = new List<Vector3>();
+    readonly Dictionary<Material, Material> transparentCache = new Dictionary<Material, Material>();
     MaterialPropertyBlock block;
 
     Material opaqueMat;
     Material fadeMat;
     Color color;
+    GameObject prefab;
+    float prefabScale = 1f;
+    float prefabYOffset;
 
     public void Init(MapGrid grid, List<Vector2Int> cells, float height, Color grassColor,
-                     Material baseMaterial, Material fadeMaterial)
+                     Material baseMaterial, Material fadeMaterial, GameObject grassPrefab = null)
     {
         color = grassColor;
-        opaqueMat = MapBuilder.CreateMaterial(baseMaterial, grassColor, "Grass");
+        prefab = grassPrefab;
 
-        if (fadeMaterial != null)
+        if (prefab != null)
         {
-            fadeMat = new Material(fadeMaterial);
+            MeasurePrefab(prefab, out prefabScale, out prefabYOffset);
         }
         else
         {
-            fadeMat = MapBuilder.CreateMaterial(baseMaterial, grassColor, "GrassFade");
-            MakeTransparent(fadeMat);
+            opaqueMat = MapBuilder.CreateMaterial(baseMaterial, grassColor, "Grass");
+
+            if (fadeMaterial != null)
+            {
+                fadeMat = new Material(fadeMaterial);
+            }
+            else
+            {
+                fadeMat = MapBuilder.CreateMaterial(baseMaterial, grassColor, "GrassFade");
+                MakeTransparent(fadeMat);
+            }
         }
 
         int size = Mathf.Max(1, chunkSize);
@@ -71,7 +95,7 @@ public class GrassFader : MonoBehaviour
         }
 
         foreach (var kv in groups)
-            chunks.Add(CreateChunk(grid, kv.Key, kv.Value, height));
+            chunks.Add(prefab != null ? CreatePrefabChunk(grid, kv.Key, kv.Value) : CreateChunk(grid, kv.Key, kv.Value, height));
     }
 
     Chunk CreateChunk(MapGrid grid, Vector2Int key, List<Vector2Int> cells, float height)
@@ -118,9 +142,96 @@ public class GrassFader : MonoBehaviour
         mesh.RecalculateBounds();
 
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        chunk.renderer = go.AddComponent<MeshRenderer>();
-        chunk.renderer.sharedMaterial = opaqueMat;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = opaqueMat;
+        chunk.renderers.Add(new RendererSlot
+        {
+            renderer = mr,
+            opaqueMat = opaqueMat,
+            fadeMat = fadeMat,
+            baseColor = color
+        });
         return chunk;
+    }
+
+    Chunk CreatePrefabChunk(MapGrid grid, Vector2Int key, List<Vector2Int> cells)
+    {
+        var chunk = new Chunk();
+        var go = new GameObject("Grass_" + key.x + "_" + key.y);
+        go.transform.SetParent(transform, false);
+
+        foreach (Vector2Int c in cells)
+        {
+            Vector3 center = MapBuilder.CellCenter(grid, c.x + 0.5f, c.y + 0.5f);
+            chunk.cells.Add(center);
+
+            int hash = (c.x * 73856093) ^ (c.y * 19349663);
+            float angle = (hash & 3) * 90f;
+            GameObject instance = Instantiate(prefab, go.transform);
+            instance.name = "Tree_" + c.x + "_" + c.y;
+            instance.transform.position = center + Vector3.up * (prefabYOffset * prefabHeightMultiplier);
+            instance.transform.rotation = Quaternion.Euler(0f, angle, 0f);
+            instance.transform.localScale = new Vector3(prefabScale, prefabScale * prefabHeightMultiplier, prefabScale);
+
+            foreach (Collider col in instance.GetComponentsInChildren<Collider>(true))
+                Destroy(col);
+
+            foreach (Renderer r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                Material srcMat = r.sharedMaterial;
+                if (srcMat == null) continue;
+                chunk.renderers.Add(new RendererSlot
+                {
+                    renderer = r,
+                    opaqueMat = srcMat,
+                    fadeMat = GetOrCreateTransparent(srcMat),
+                    baseColor = ReadBaseColor(srcMat)
+                });
+            }
+        }
+
+        return chunk;
+    }
+
+    static void MeasurePrefab(GameObject source, out float scale, out float yOffset)
+    {
+        GameObject temp = Instantiate(source, Vector3.zero, Quaternion.identity);
+        Renderer[] renderers = temp.GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length == 0)
+        {
+            DestroyImmediate(temp);
+            scale = 1f;
+            yOffset = 0f;
+            return;
+        }
+
+        Bounds b = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            b.Encapsulate(renderers[i].bounds);
+
+        float maxXZ = Mathf.Max(b.size.x, b.size.z);
+        scale = maxXZ > 0.01f ? (MapBuilder.Cell / maxXZ) * 1.15f : 1f;
+        yOffset = -b.min.y * scale;
+        DestroyImmediate(temp);
+    }
+
+    Material GetOrCreateTransparent(Material source)
+    {
+        Material cached;
+        if (transparentCache.TryGetValue(source, out cached) && cached != null)
+            return cached;
+
+        var copy = new Material(source) { name = source.name + "_Fade" };
+        MakeTransparent(copy);
+        transparentCache[source] = copy;
+        return copy;
+    }
+
+    static Color ReadBaseColor(Material m)
+    {
+        if (m.HasProperty(BaseColorId)) return m.GetColor(BaseColorId);
+        if (m.HasProperty(ColorId)) return m.GetColor(ColorId);
+        return Color.white;
     }
 
     static bool IsGrass(MapGrid g, int x, int y)
@@ -213,8 +324,13 @@ public class GrassFader : MonoBehaviour
             if (chunk.transparent)
             {
                 chunk.transparent = false;
-                chunk.renderer.sharedMaterial = opaqueMat;
-                chunk.renderer.SetPropertyBlock(null);
+                for (int i = 0; i < chunk.renderers.Count; i++)
+                {
+                    RendererSlot slot = chunk.renderers[i];
+                    if (slot.renderer == null) continue;
+                    slot.renderer.sharedMaterial = slot.opaqueMat;
+                    slot.renderer.SetPropertyBlock(null);
+                }
             }
             return;
         }
@@ -222,16 +338,26 @@ public class GrassFader : MonoBehaviour
         if (!chunk.transparent)
         {
             chunk.transparent = true;
-            chunk.renderer.sharedMaterial = fadeMat;
+            for (int i = 0; i < chunk.renderers.Count; i++)
+            {
+                RendererSlot slot = chunk.renderers[i];
+                if (slot.renderer == null) continue;
+                slot.renderer.sharedMaterial = slot.fadeMat;
+            }
         }
 
-        Color c = color;
-        c.a = chunk.alpha;
         if (block == null) block = new MaterialPropertyBlock();
-        block.Clear();
-        block.SetColor(BaseColorId, c);
-        block.SetColor(ColorId, c);
-        chunk.renderer.SetPropertyBlock(block);
+        for (int i = 0; i < chunk.renderers.Count; i++)
+        {
+            RendererSlot slot = chunk.renderers[i];
+            if (slot.renderer == null) continue;
+            Color c = slot.baseColor;
+            c.a *= chunk.alpha;
+            block.Clear();
+            block.SetColor(BaseColorId, c);
+            block.SetColor(ColorId, c);
+            slot.renderer.SetPropertyBlock(block);
+        }
     }
 
     static void MakeTransparent(Material m)

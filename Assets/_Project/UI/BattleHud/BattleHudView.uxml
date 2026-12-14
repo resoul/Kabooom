@@ -1,7 +1,13 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="root" class="hud">
         <ui:VisualElement class="hud__top">
-            <ui:VisualElement class="hud__spacer" />
+            <ui:VisualElement class="hud__spacer">
+                <ui:VisualElement name="coin-pill" class="coin-pill">
+                    <ui:VisualElement class="coin-pill__dot" />
+                    <ui:Label name="coin-count" text="0" class="coin-pill__count" />
+                    <ui:Label name="coin-bonus" text="" class="coin-pill__bonus" />
+                </ui:VisualElement>
+            </ui:VisualElement>
 
             <ui:VisualElement class="scoreboard">
                 <ui:VisualElement class="scoreboard__team scoreboard__team--blue">

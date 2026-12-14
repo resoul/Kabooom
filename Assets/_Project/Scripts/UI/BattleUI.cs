@@ -38,6 +38,8 @@ public class BattleUI : MonoBehaviour
     public StyleSheet loadingStyle;
     public VisualTreeAsset settingsTree;
     public StyleSheet settingsStyle;
+    public VisualTreeAsset leaderboardTree;
+    public StyleSheet leaderboardStyle;
 
     LobbyView lobby;
     HeroSelectView heroSelect;
@@ -46,6 +48,7 @@ public class BattleUI : MonoBehaviour
     MatchResultView result;
     LoadingView loading;
     SettingsView settings;
+    LeaderboardView leaderboard;
 
     UiModels.HeroOption[] heroOptions;
     UiModels.MapOption[] mapOptions;
@@ -54,10 +57,13 @@ public class BattleUI : MonoBehaviour
     MatchController match;
     PlayerSpawner spawner;
     HeroPreviewStage previewStage;
+    HeroLineupStage lineupStage;
+    LeaderboardPodiumStage podiumStage;
     AudioSource menuAudio;
 
     int selectedHeroIndex;
     int selectedMapIndex;
+    int matchCoins;
     bool inBattle;
     bool resultShown;
     bool spectating;
@@ -85,6 +91,7 @@ public class BattleUI : MonoBehaviour
         MapManager.LoadingProgress += OnLoadingProgress;
         MapManager.LoadingFinished += OnLoadingFinished;
         Health.Killed += OnFighterKilled;
+        CoinPickup.Collected += OnCoinCollected;
     }
 
     void OnDisable()
@@ -94,6 +101,15 @@ public class BattleUI : MonoBehaviour
         MapManager.LoadingProgress -= OnLoadingProgress;
         MapManager.LoadingFinished -= OnLoadingFinished;
         Health.Killed -= OnFighterKilled;
+        CoinPickup.Collected -= OnCoinCollected;
+    }
+
+    void OnCoinCollected(PlayerIdentity player, int healAmount, float superBonus)
+    {
+        if (player == null || spawner == null || player.transform != spawner.Human) return;
+        matchCoins++;
+        hud?.SetCoins(matchCoins);
+        hud?.ShowCoinBonus(healAmount);
     }
 
     void Start()
@@ -109,6 +125,11 @@ public class BattleUI : MonoBehaviour
         mapManager = FindAnyObjectByType<MapManager>();
         spawner = FindAnyObjectByType<PlayerSpawner>();
         previewStage = gameObject.AddComponent<HeroPreviewStage>();
+        previewStage.BuildEnvironment(mapManager);
+        lineupStage = gameObject.AddComponent<HeroLineupStage>();
+        lineupStage.Build(heroes, mapManager);
+        podiumStage = gameObject.AddComponent<LeaderboardPodiumStage>();
+        podiumStage.Build(heroes, mapManager, LeaderboardView.TopHeroNames);
 
         GameSettings.ApplyAll();
 
@@ -132,6 +153,7 @@ public class BattleUI : MonoBehaviour
         AddStyle(root, matchResultStyle);
         AddStyle(root, loadingStyle);
         AddStyle(root, settingsStyle);
+        AddStyle(root, leaderboardStyle);
 
         if (lobbyTree != null)
         {
@@ -140,13 +162,23 @@ public class BattleUI : MonoBehaviour
             lobby.OpenHeroesClicked += ShowHeroes;
             lobby.OpenMapsClicked += ShowMaps;
             lobby.OpenSettingsClicked += ShowSettings;
+            lobby.OpenRatingClicked += ShowLeaderboard;
             lobby.PlayClicked += StartMatch;
+            lobby.StageDragged += dx => previewStage?.RotateBy(dx);
         }
 
         if (heroSelectTree != null)
         {
             heroSelect = new HeroSelectView(InstantiateFull(root, heroSelectTree, true), heroOptions);
+            heroSelect.SetStageTexture(lineupStage != null ? lineupStage.Texture : null);
             heroSelect.BackClicked += ShowLobby;
+            heroSelect.PreviewChanged += index => lineupStage?.SelectHero(index, true);
+            heroSelect.StageClicked += uv =>
+            {
+                if (lineupStage == null) return;
+                int hit = lineupStage.PickHero(uv);
+                if (hit >= 0) heroSelect.SelectFromStage(hit);
+            };
             heroSelect.HeroSelected += index =>
             {
                 selectedHeroIndex = index;
@@ -215,6 +247,13 @@ public class BattleUI : MonoBehaviour
             settings.TouchLayoutChanged += ApplyTouchSetting;
         }
 
+        if (leaderboardTree != null)
+        {
+            leaderboard = new LeaderboardView(InstantiateFull(root, leaderboardTree, true));
+            leaderboard.SetPodiumTexture(podiumStage != null ? podiumStage.Texture : null);
+            leaderboard.BackClicked += ShowLobby;
+        }
+
         RefreshLobby();
         ShowLobby();
     }
@@ -261,12 +300,15 @@ public class BattleUI : MonoBehaviour
     void HideAllScreens()
     {
         previewStage?.SetActive(false);
+        lineupStage?.SetActive(false);
+        podiumStage?.SetActive(false);
         lobby?.SetVisible(false);
         heroSelect?.SetVisible(false);
         mapSelect?.SetVisible(false);
         hud?.SetVisible(false);
         result?.SetVisible(false);
         settings?.SetVisible(false);
+        leaderboard?.SetVisible(false);
     }
 
     void RefreshLobby()
@@ -302,6 +344,8 @@ public class BattleUI : MonoBehaviour
     void ShowHeroes()
     {
         HideAllScreens();
+        lineupStage?.SetActive(true);
+        lineupStage?.SelectHero(selectedHeroIndex, false);
         heroSelect?.Open(selectedHeroIndex);
         SetMenuMusic(true);
     }
@@ -320,6 +364,8 @@ public class BattleUI : MonoBehaviour
         ApplySelectionToConfigs();
         HideAllScreens();
         ResetBattleState();
+        matchCoins = 0;
+        hud?.SetCoins(0);
         SetMenuMusic(false);
         inBattle = true;
         Time.timeScale = 1f;
@@ -330,6 +376,14 @@ public class BattleUI : MonoBehaviour
     {
         HideAllScreens();
         settings?.Open();
+        SetMenuMusic(true);
+    }
+
+    void ShowLeaderboard()
+    {
+        HideAllScreens();
+        podiumStage?.SetActive(true);
+        leaderboard?.SetVisible(true);
         SetMenuMusic(true);
     }
 

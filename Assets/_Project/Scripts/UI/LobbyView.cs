@@ -5,9 +5,8 @@ using UnityEngine.UIElements;
 public class LobbyView
 {
     readonly VisualElement root;
+    readonly VisualElement stageBg;
     readonly Button heroesBtn;
-    readonly VisualElement heroAvatar;
-    readonly VisualElement heroCapsule;
     readonly Label heroRole;
     readonly Label heroName;
     readonly Label heroDesc;
@@ -15,17 +14,21 @@ public class LobbyView
     readonly Label mapName;
     readonly Label mapMeta;
 
+    int dragPointer = -1;
+    float lastPointerX;
+
     public event Action OpenHeroesClicked;
     public event Action OpenMapsClicked;
     public event Action OpenSettingsClicked;
+    public event Action OpenRatingClicked;
     public event Action PlayClicked;
+    public event Action<float> StageDragged;
 
     public LobbyView(VisualElement container)
     {
         root = container.Q<VisualElement>("root");
+        stageBg = container.Q<VisualElement>("stage-bg");
         heroesBtn = container.Q<Button>("heroes-btn");
-        heroAvatar = container.Q<VisualElement>("hero-avatar");
-        heroCapsule = container.Q<VisualElement>("hero-capsule");
         heroRole = container.Q<Label>("hero-role");
         heroName = container.Q<Label>("hero-name");
         heroDesc = container.Q<Label>("hero-desc");
@@ -35,9 +38,24 @@ public class LobbyView
 
         heroesBtn.clicked += () => OpenHeroesClicked?.Invoke();
         container.Q<Button>("settings-btn").clicked += () => OpenSettingsClicked?.Invoke();
+        Button ratingBtn = container.Q<Button>("rating-btn");
+        if (ratingBtn != null) ratingBtn.clicked += () => OpenRatingClicked?.Invoke();
         container.Q<Button>("change-hero-btn").clicked += () => OpenHeroesClicked?.Invoke();
         container.Q<Button>("map-btn").clicked += () => OpenMapsClicked?.Invoke();
         container.Q<Button>("play-btn").clicked += () => PlayClicked?.Invoke();
+
+        VisualElement uiLayer = container.Q<VisualElement>("lobby-ui");
+        if (uiLayer != null) uiLayer.pickingMode = PickingMode.Ignore;
+        VisualElement center = container.Q<VisualElement>("lobby-center");
+        if (center != null) center.pickingMode = PickingMode.Ignore;
+
+        if (stageBg != null)
+        {
+            stageBg.RegisterCallback<PointerDownEvent>(OnStageDown);
+            stageBg.RegisterCallback<PointerMoveEvent>(OnStageMove);
+            stageBg.RegisterCallback<PointerUpEvent>(OnStageUp);
+            stageBg.RegisterCallback<PointerCancelEvent>(OnStageUp);
+        }
     }
 
     public void SetVisible(bool visible)
@@ -53,16 +71,17 @@ public class LobbyView
 
     public void SetPreviewTexture(RenderTexture rt)
     {
-        if (heroAvatar == null) return;
+        if (stageBg == null) return;
         if (rt != null)
         {
-            UiModels.SetContainBackground(heroAvatar, new StyleBackground(Background.FromRenderTexture(rt)));
-            heroCapsule.style.display = DisplayStyle.None;
+            stageBg.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
+            stageBg.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            stageBg.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+            stageBg.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
         }
         else
         {
-            heroAvatar.style.backgroundImage = StyleKeyword.None;
-            heroCapsule.style.display = DisplayStyle.Flex;
+            stageBg.style.backgroundImage = StyleKeyword.None;
         }
     }
 
@@ -70,23 +89,40 @@ public class LobbyView
     {
         if (hero != null)
         {
-            heroRole.text = hero.combatType + " \u2022 " + hero.role;
-            heroName.text = hero.name;
+            heroRole.text = hero.role.ToUpperInvariant();
+            heroName.text = hero.name.ToUpperInvariant();
             heroDesc.text = hero.description;
-            heroCapsule.style.backgroundColor = hero.color;
-            Color border = hero.color;
-            border.a = 0.5f;
-            heroAvatar.style.borderTopColor = border;
-            heroAvatar.style.borderRightColor = border;
-            heroAvatar.style.borderBottomColor = border;
-            heroAvatar.style.borderLeftColor = border;
         }
 
         if (map != null)
         {
             modeBadge.text = map.modeTag;
             mapName.text = map.name;
-            mapMeta.text = map.modeLabel + " \u2022 " + map.players + " Players";
+            mapMeta.text = map.modeLabel + " • " + map.players + " Players";
         }
+    }
+
+    void OnStageDown(PointerDownEvent evt)
+    {
+        if (dragPointer != -1) return;
+        dragPointer = evt.pointerId;
+        lastPointerX = evt.position.x;
+        stageBg.CapturePointer(dragPointer);
+    }
+
+    void OnStageMove(PointerMoveEvent evt)
+    {
+        if (evt.pointerId != dragPointer) return;
+        float dx = evt.position.x - lastPointerX;
+        lastPointerX = evt.position.x;
+        StageDragged?.Invoke(dx);
+    }
+
+    void OnStageUp(EventBase evt)
+    {
+        if (dragPointer == -1) return;
+        if (stageBg.HasPointerCapture(dragPointer))
+            stageBg.ReleasePointer(dragPointer);
+        dragPointer = -1;
     }
 }

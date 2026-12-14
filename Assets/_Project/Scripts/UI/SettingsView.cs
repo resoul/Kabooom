@@ -1,11 +1,12 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.UIElements;
 
 public class SettingsView
 {
-    enum BindSlot
+    enum RebindTarget
     {
         None,
         Up,
@@ -18,101 +19,96 @@ public class SettingsView
 
     sealed class DraggableControl
     {
-        readonly VisualElement element;
-        readonly Func<Vector2> getter;
-        readonly Action<Vector2> setter;
-
+        readonly VisualElement el;
+        readonly Action<Vector2> onMoved;
+        Vector2 offset;
         int activePointer = -1;
-        Vector2 startPointer;
-        Vector2 startOffset;
+        Vector2 lastPos;
 
-        public DraggableControl(VisualElement element, Func<Vector2> getter, Action<Vector2> setter)
+        public DraggableControl(VisualElement el, Action<Vector2> onMoved)
         {
-            this.element = element;
-            this.getter = getter;
-            this.setter = setter;
-
-            element.RegisterCallback<PointerDownEvent>(OnDown);
-            element.RegisterCallback<PointerMoveEvent>(OnMove);
-            element.RegisterCallback<PointerUpEvent>(OnUp);
-            element.RegisterCallback<PointerCancelEvent>(OnCancel);
+            this.el = el;
+            this.onMoved = onMoved;
+            el.RegisterCallback<PointerDownEvent>(OnDown);
+            el.RegisterCallback<PointerMoveEvent>(OnMove);
+            el.RegisterCallback<PointerUpEvent>(OnUp);
+            el.RegisterCallback<PointerCancelEvent>(OnUp);
         }
 
-        public void Refresh(float scale)
+        public void SetOffset(Vector2 o, float scale)
         {
-            Vector2 offset = getter();
-            element.style.translate = new Translate(offset.x, offset.y);
-            element.style.scale = new Scale(new Vector3(scale, scale, 1f));
+            offset = o;
+            el.style.translate = new Translate(o.x, o.y);
+            el.style.scale = new Scale(new Vector3(scale, scale, 1f));
         }
 
         void OnDown(PointerDownEvent evt)
         {
             if (activePointer != -1) return;
             activePointer = evt.pointerId;
-            startPointer = evt.position;
-            startOffset = getter();
-            element.CapturePointer(activePointer);
+            lastPos = evt.position;
+            el.CapturePointer(activePointer);
             evt.StopPropagation();
         }
 
         void OnMove(PointerMoveEvent evt)
         {
             if (evt.pointerId != activePointer) return;
-            Vector2 delta = (Vector2)evt.position - startPointer;
-            Vector2 next = startOffset + delta;
-            setter(next);
-            element.style.translate = new Translate(next.x, next.y);
+            Vector2 delta = (Vector2)evt.position - lastPos;
+            lastPos = evt.position;
+            offset += delta;
+            el.style.translate = new Translate(offset.x, offset.y);
+            onMoved?.Invoke(offset);
             evt.StopPropagation();
         }
 
-        void OnUp(PointerUpEvent evt)
+        void OnUp(EventBase evt)
         {
-            if (evt.pointerId != activePointer) return;
-            Release();
-            evt.StopPropagation();
-        }
-
-        void OnCancel(PointerCancelEvent evt)
-        {
-            if (evt.pointerId != activePointer) return;
-            Release();
-        }
-
-        void Release()
-        {
-            if (activePointer != -1 && element.HasPointerCapture(activePointer))
-                element.ReleasePointer(activePointer);
+            if (activePointer == -1) return;
+            if (el.HasPointerCapture(activePointer))
+                el.ReleasePointer(activePointer);
             activePointer = -1;
         }
     }
 
+    static readonly Key[] PollKeys =
+    {
+        Key.W, Key.A, Key.S, Key.D, Key.Q, Key.E, Key.R, Key.F, Key.G, Key.C, Key.V, Key.X, Key.Z,
+        Key.Space, Key.LeftShift, Key.RightShift, Key.Tab,
+        Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow,
+        Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4
+    };
+
     readonly VisualElement root;
-    readonly VisualElement mainView;
-    readonly VisualElement layoutEditor;
+    readonly Button[] tabButtons;
+    readonly VisualElement[] tabPanels;
 
     readonly Toggle musicToggle;
     readonly Slider musicSlider;
-    readonly Label musicVolLabel;
+    readonly Label musicVal;
     readonly Slider masterSlider;
-    readonly Label masterVolLabel;
-    readonly Toggle flipToggle;
-    readonly Slider scaleSlider;
-    readonly Label scaleVolLabel;
+    readonly Label masterVal;
+    readonly Toggle autoFlipToggle;
+    readonly Slider stickScaleSlider;
+    readonly Label stickScaleVal;
+    readonly Toggle fpsToggle;
+    readonly Toggle shadowsToggle;
 
-    readonly Button bindUpBtn;
-    readonly Button bindDownBtn;
-    readonly Button bindLeftBtn;
-    readonly Button bindRightBtn;
-    readonly Button bindFireBtn;
-    readonly Button bindSuperBtn;
+    readonly Button bindUp;
+    readonly Button bindDown;
+    readonly Button bindLeft;
+    readonly Button bindRight;
+    readonly Button bindFire;
+    readonly Button bindSuper;
 
+    readonly VisualElement layoutEditor;
     readonly DraggableControl dragMove;
     readonly DraggableControl dragAtk;
     readonly DraggableControl dragSuper;
 
-    BindSlot waitingSlot;
+    RebindTarget waitingTarget = RebindTarget.None;
 
-    public bool IsWaitingForKey => waitingSlot != BindSlot.None;
+    public bool IsWaitingForKey => waitingTarget != RebindTarget.None;
 
     public event Action CloseClicked;
     public event Action<bool> MusicEnabledChanged;
@@ -124,202 +120,269 @@ public class SettingsView
     public SettingsView(VisualElement container)
     {
         root = container.Q<VisualElement>("root");
-        mainView = container.Q<VisualElement>("main-view");
-        layoutEditor = container.Q<VisualElement>("layout-editor");
+
+        tabButtons = new[]
+        {
+            container.Q<Button>("tab-audio"),
+            container.Q<Button>("tab-controls"),
+            container.Q<Button>("tab-gameplay"),
+            container.Q<Button>("tab-graphics")
+        };
+        tabPanels = new[]
+        {
+            container.Q<VisualElement>("panel-audio"),
+            container.Q<VisualElement>("panel-controls"),
+            container.Q<VisualElement>("panel-gameplay"),
+            container.Q<VisualElement>("panel-graphics")
+        };
+
+        for (int i = 0; i < tabButtons.Length; i++)
+        {
+            int idx = i;
+            if (tabButtons[i] != null)
+                tabButtons[i].clicked += () => SelectTab(idx);
+        }
 
         musicToggle = container.Q<Toggle>("music-toggle");
         musicSlider = container.Q<Slider>("music-slider");
-        musicVolLabel = container.Q<Label>("music-vol-label");
+        musicVal = container.Q<Label>("music-val");
         masterSlider = container.Q<Slider>("master-slider");
-        masterVolLabel = container.Q<Label>("master-vol-label");
-        flipToggle = container.Q<Toggle>("flip-toggle");
-        scaleSlider = container.Q<Slider>("scale-slider");
-        scaleVolLabel = container.Q<Label>("scale-vol-label");
+        masterVal = container.Q<Label>("master-val");
+        autoFlipToggle = container.Q<Toggle>("autoflip-toggle");
+        stickScaleSlider = container.Q<Slider>("stick-scale-slider");
+        stickScaleVal = container.Q<Label>("stick-scale-val");
+        fpsToggle = container.Q<Toggle>("fps-toggle");
+        shadowsToggle = container.Q<Toggle>("shadows-toggle");
 
-        bindUpBtn = container.Q<Button>("bind-up");
-        bindDownBtn = container.Q<Button>("bind-down");
-        bindLeftBtn = container.Q<Button>("bind-left");
-        bindRightBtn = container.Q<Button>("bind-right");
-        bindFireBtn = container.Q<Button>("bind-fire");
-        bindSuperBtn = container.Q<Button>("bind-super");
+        bindUp = container.Q<Button>("bind-up");
+        bindDown = container.Q<Button>("bind-down");
+        bindLeft = container.Q<Button>("bind-left");
+        bindRight = container.Q<Button>("bind-right");
+        bindFire = container.Q<Button>("bind-fire");
+        bindSuper = container.Q<Button>("bind-super");
+
+        layoutEditor = container.Q<VisualElement>("layout-editor");
+        dragMove = new DraggableControl(container.Q<VisualElement>("edit-move"), o => GameSettings.MoveStickOffset = o);
+        dragAtk = new DraggableControl(container.Q<VisualElement>("edit-atk"), o => GameSettings.AttackStickOffset = o);
+        dragSuper = new DraggableControl(container.Q<VisualElement>("edit-super"), o => GameSettings.SuperButtonOffset = o);
 
         container.Q<Button>("close-btn").clicked += () =>
         {
-            CancelKeyWait();
+            waitingTarget = RebindTarget.None;
+            RefreshKeyLabels();
             CloseClicked?.Invoke();
         };
 
         musicToggle.RegisterValueChangedCallback(evt => MusicEnabledChanged?.Invoke(evt.newValue));
         musicSlider.RegisterValueChangedCallback(evt =>
         {
-            musicVolLabel.text = Mathf.RoundToInt(evt.newValue) + "%";
-            MusicVolumeChanged?.Invoke(evt.newValue / 100f);
+            UpdatePercent(musicVal, evt.newValue);
+            MusicVolumeChanged?.Invoke(evt.newValue);
         });
         masterSlider.RegisterValueChangedCallback(evt =>
         {
-            masterVolLabel.text = Mathf.RoundToInt(evt.newValue) + "%";
-            MasterVolumeChanged?.Invoke(evt.newValue / 100f);
+            UpdatePercent(masterVal, evt.newValue);
+            MasterVolumeChanged?.Invoke(evt.newValue);
         });
-        flipToggle.RegisterValueChangedCallback(evt => AutoFlipChanged?.Invoke(evt.newValue));
-        scaleSlider.RegisterValueChangedCallback(evt =>
+        autoFlipToggle.RegisterValueChangedCallback(evt => AutoFlipChanged?.Invoke(evt.newValue));
+
+        if (fpsToggle != null)
         {
-            scaleVolLabel.text = Mathf.RoundToInt(evt.newValue) + "%";
-            GameSettings.StickScale = evt.newValue / 100f;
-            TouchLayoutChanged?.Invoke();
-        });
+            fpsToggle.RegisterValueChangedCallback(evt =>
+                Application.targetFrameRate = evt.newValue ? 60 : -1);
+        }
+        if (shadowsToggle != null)
+        {
+            shadowsToggle.RegisterValueChangedCallback(evt =>
+                QualitySettings.shadows = evt.newValue ? ShadowQuality.All : ShadowQuality.Disable);
+        }
 
-        bindUpBtn.clicked += () => StartKeyWait(BindSlot.Up);
-        bindDownBtn.clicked += () => StartKeyWait(BindSlot.Down);
-        bindLeftBtn.clicked += () => StartKeyWait(BindSlot.Left);
-        bindRightBtn.clicked += () => StartKeyWait(BindSlot.Right);
-        bindFireBtn.clicked += () => StartKeyWait(BindSlot.Fire);
-        bindSuperBtn.clicked += () => StartKeyWait(BindSlot.Super);
+        if (stickScaleSlider != null)
+        {
+            stickScaleSlider.RegisterValueChangedCallback(evt =>
+            {
+                GameSettings.StickScale = evt.newValue;
+                UpdatePercent(stickScaleVal, evt.newValue);
+                RefreshEditorOffsets();
+                TouchLayoutChanged?.Invoke();
+            });
+        }
 
-        dragMove = new DraggableControl(container.Q<VisualElement>("edit-move"),
-            () => GameSettings.MoveStickOffset, v => GameSettings.MoveStickOffset = v);
-        dragAtk = new DraggableControl(container.Q<VisualElement>("edit-atk"),
-            () => GameSettings.AttackStickOffset, v => GameSettings.AttackStickOffset = v);
-        dragSuper = new DraggableControl(container.Q<VisualElement>("edit-super"),
-            () => GameSettings.SuperButtonOffset, v => GameSettings.SuperButtonOffset = v);
+        bindUp.clicked += () => BeginRebind(RebindTarget.Up);
+        bindDown.clicked += () => BeginRebind(RebindTarget.Down);
+        bindLeft.clicked += () => BeginRebind(RebindTarget.Left);
+        bindRight.clicked += () => BeginRebind(RebindTarget.Right);
+        bindFire.clicked += () => BeginRebind(RebindTarget.Fire);
+        bindSuper.clicked += () => BeginRebind(RebindTarget.Super);
 
         container.Q<Button>("edit-layout-btn").clicked += OpenLayoutEditor;
+        container.Q<Button>("reset-layout-btn").clicked += () =>
+        {
+            GameSettings.ResetTouchLayout();
+            stickScaleSlider?.SetValueWithoutNotify(GameSettings.StickScale);
+            UpdatePercent(stickScaleVal, GameSettings.StickScale);
+            RefreshEditorOffsets();
+            TouchLayoutChanged?.Invoke();
+        };
+        container.Q<Button>("layout-done-btn").clicked += CloseLayoutEditor;
         container.Q<Button>("layout-reset-btn").clicked += () =>
         {
             GameSettings.ResetTouchLayout();
-            scaleSlider.SetValueWithoutNotify(100f);
-            scaleVolLabel.text = "100%";
-            RefreshDraggablePositions();
-            TouchLayoutChanged?.Invoke();
-        };
-        container.Q<Button>("layout-done-btn").clicked += () =>
-        {
-            CloseLayoutEditor();
+            stickScaleSlider?.SetValueWithoutNotify(GameSettings.StickScale);
+            UpdatePercent(stickScaleVal, GameSettings.StickScale);
+            RefreshEditorOffsets();
             TouchLayoutChanged?.Invoke();
         };
 
-        CloseLayoutEditor();
+        SelectTab(0);
         SetVisible(false);
     }
 
-    public void SetVisible(bool visible)
+    void SelectTab(int index)
     {
-        if (!visible)
+        for (int i = 0; i < tabButtons.Length; i++)
         {
-            CancelKeyWait();
-            CloseLayoutEditor();
+            bool active = i == index;
+            tabButtons[i]?.EnableInClassList("tab-btn--active", active);
+            if (tabPanels[i] != null)
+                tabPanels[i].style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
         }
-        root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     public void Open()
     {
+        waitingTarget = RebindTarget.None;
         musicToggle.SetValueWithoutNotify(GameSettings.MusicEnabled);
-        float mPct = Mathf.Round(GameSettings.MusicVolume * 100f);
-        musicSlider.SetValueWithoutNotify(mPct);
-        musicVolLabel.text = Mathf.RoundToInt(mPct) + "%";
-
-        float aPct = Mathf.Round(GameSettings.MasterVolume * 100f);
-        masterSlider.SetValueWithoutNotify(aPct);
-        masterVolLabel.text = Mathf.RoundToInt(aPct) + "%";
-
-        flipToggle.SetValueWithoutNotify(GameSettings.AutoFlipCamera);
-
-        float sPct = Mathf.Round(GameSettings.StickScale * 100f);
-        scaleSlider.SetValueWithoutNotify(sPct);
-        scaleVolLabel.text = Mathf.RoundToInt(sPct) + "%";
-
+        musicSlider.SetValueWithoutNotify(GameSettings.MusicVolume);
+        UpdatePercent(musicVal, GameSettings.MusicVolume);
+        masterSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
+        UpdatePercent(masterVal, GameSettings.MasterVolume);
+        autoFlipToggle.SetValueWithoutNotify(GameSettings.AutoFlipCamera);
+        if (stickScaleSlider != null)
+        {
+            stickScaleSlider.SetValueWithoutNotify(GameSettings.StickScale);
+            UpdatePercent(stickScaleVal, GameSettings.StickScale);
+        }
+        fpsToggle?.SetValueWithoutNotify(Application.targetFrameRate == 60);
+        shadowsToggle?.SetValueWithoutNotify(QualitySettings.shadows != ShadowQuality.Disable);
         RefreshKeyLabels();
         CloseLayoutEditor();
+        SelectTab(0);
         SetVisible(true);
     }
 
-    public bool TryPollKeyRebind()
+    public void SetVisible(bool visible)
     {
-        if (waitingSlot == BindSlot.None) return false;
+        root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    public void TryPollKeyRebind()
+    {
+        if (waitingTarget == RebindTarget.None) return;
         Keyboard kb = Keyboard.current;
-        if (kb == null) return false;
+        if (kb == null) return;
 
         if (kb.escapeKey.wasPressedThisFrame)
         {
-            CancelKeyWait();
-            return true;
+            waitingTarget = RebindTarget.None;
+            RefreshKeyLabels();
+            return;
         }
 
-        foreach (var keyControl in kb.allKeys)
+        for (int i = 0; i < PollKeys.Length; i++)
         {
-            if (keyControl == null || !keyControl.wasPressedThisFrame) continue;
-            Key key = keyControl.keyCode;
-            if (key == Key.None || key == Key.Escape) continue;
-
-            AssignKey(waitingSlot, key);
-            CancelKeyWait();
-            return true;
+            Key k = PollKeys[i];
+            KeyControl ctrl = kb[k];
+            if (ctrl != null && ctrl.wasPressedThisFrame)
+            {
+                AssignKey(waitingTarget, k);
+                waitingTarget = RebindTarget.None;
+                RefreshKeyLabels();
+                return;
+            }
         }
-        return false;
     }
 
-    void StartKeyWait(BindSlot slot)
+    void BeginRebind(RebindTarget target)
     {
-        waitingSlot = slot;
+        waitingTarget = target;
         RefreshKeyLabels();
     }
 
-    void CancelKeyWait()
+    void AssignKey(RebindTarget target, Key key)
     {
-        waitingSlot = BindSlot.None;
-        RefreshKeyLabels();
-    }
-
-    static void AssignKey(BindSlot slot, Key key)
-    {
-        switch (slot)
+        switch (target)
         {
-            case BindSlot.Up: GameSettings.KeyUp = key; break;
-            case BindSlot.Down: GameSettings.KeyDown = key; break;
-            case BindSlot.Left: GameSettings.KeyLeft = key; break;
-            case BindSlot.Right: GameSettings.KeyRight = key; break;
-            case BindSlot.Fire: GameSettings.KeyFire = key; break;
-            case BindSlot.Super: GameSettings.KeySuper = key; break;
+            case RebindTarget.Up: GameSettings.KeyUp = key; break;
+            case RebindTarget.Down: GameSettings.KeyDown = key; break;
+            case RebindTarget.Left: GameSettings.KeyLeft = key; break;
+            case RebindTarget.Right: GameSettings.KeyRight = key; break;
+            case RebindTarget.Fire: GameSettings.KeyFire = key; break;
+            case RebindTarget.Super: GameSettings.KeySuper = key; break;
         }
     }
 
     void RefreshKeyLabels()
     {
-        SetBindButton(bindUpBtn, BindSlot.Up, GameSettings.KeyUp);
-        SetBindButton(bindDownBtn, BindSlot.Down, GameSettings.KeyDown);
-        SetBindButton(bindLeftBtn, BindSlot.Left, GameSettings.KeyLeft);
-        SetBindButton(bindRightBtn, BindSlot.Right, GameSettings.KeyRight);
-        SetBindButton(bindFireBtn, BindSlot.Fire, GameSettings.KeyFire);
-        SetBindButton(bindSuperBtn, BindSlot.Super, GameSettings.KeySuper);
+        SetBindLabel(bindUp, RebindTarget.Up, GameSettings.KeyUp);
+        SetBindLabel(bindDown, RebindTarget.Down, GameSettings.KeyDown);
+        SetBindLabel(bindLeft, RebindTarget.Left, GameSettings.KeyLeft);
+        SetBindLabel(bindRight, RebindTarget.Right, GameSettings.KeyRight);
+        SetBindLabel(bindFire, RebindTarget.Fire, GameSettings.KeyFire);
+        SetBindLabel(bindSuper, RebindTarget.Super, GameSettings.KeySuper);
     }
 
-    void SetBindButton(Button btn, BindSlot slot, Key key)
+    void SetBindLabel(Button btn, RebindTarget target, Key key)
     {
-        bool waiting = waitingSlot == slot;
-        btn.text = waiting ? "PRESS KEY..." : key.ToString();
-        if (waiting) btn.AddToClassList("bind-btn--waiting");
-        else btn.RemoveFromClassList("bind-btn--waiting");
+        if (btn == null) return;
+        bool waiting = waitingTarget == target;
+        btn.text = waiting ? "PRESS KEY..." : FormatKey(key);
+        btn.EnableInClassList("bind-btn--waiting", waiting);
+    }
+
+    static string FormatKey(Key k)
+    {
+        switch (k)
+        {
+            case Key.UpArrow: return "Up";
+            case Key.DownArrow: return "Down";
+            case Key.LeftArrow: return "Left";
+            case Key.RightArrow: return "Right";
+            case Key.LeftShift: return "L-Shift";
+            case Key.RightShift: return "R-Shift";
+            case Key.Digit1: return "1";
+            case Key.Digit2: return "2";
+            case Key.Digit3: return "3";
+            case Key.Digit4: return "4";
+            default: return k.ToString();
+        }
     }
 
     void OpenLayoutEditor()
     {
-        CancelKeyWait();
-        mainView.style.display = DisplayStyle.None;
-        layoutEditor.style.display = DisplayStyle.Flex;
-        RefreshDraggablePositions();
+        RefreshEditorOffsets();
+        if (layoutEditor != null)
+            layoutEditor.style.display = DisplayStyle.Flex;
     }
 
     void CloseLayoutEditor()
     {
-        layoutEditor.style.display = DisplayStyle.None;
-        mainView.style.display = DisplayStyle.Flex;
+        if (layoutEditor != null)
+            layoutEditor.style.display = DisplayStyle.None;
+        TouchLayoutChanged?.Invoke();
     }
 
-    void RefreshDraggablePositions()
+    void RefreshEditorOffsets()
     {
         float s = GameSettings.StickScale;
-        dragMove.Refresh(s);
-        dragAtk.Refresh(s);
-        dragSuper.Refresh(s);
+        dragMove.SetOffset(GameSettings.MoveStickOffset, s);
+        dragAtk.SetOffset(GameSettings.AttackStickOffset, s);
+        dragSuper.SetOffset(GameSettings.SuperButtonOffset, s);
+    }
+
+    static void UpdatePercent(Label label, float value)
+    {
+        if (label != null)
+            label.text = Mathf.RoundToInt(value * 100f) + "%";
     }
 }

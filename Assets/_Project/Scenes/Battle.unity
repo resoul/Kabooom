@@ -403,6 +403,8 @@ MonoBehaviour:
   loadingStyle: {fileID: 7433441132597879392, guid: f45d8bde41a6d4669b0f8cdc1ce3a7f1, type: 3}
   settingsTree: {fileID: 9197481963319205126, guid: 7647ce28e35254681a93721d628bc51c, type: 3}
   settingsStyle: {fileID: 7433441132597879392, guid: 971288ae1309445d48cd6dbd5ca88492, type: 3}
+  leaderboardTree: {fileID: 9197481963319205126, guid: a1b2c3d4e5f64789901234567890abcd, type: 3}
+  leaderboardStyle: {fileID: 7433441132597879392, guid: b2c3d4e5f6a74890a1234567890abcde, type: 3}
 --- !u!114 &810016624
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -489,6 +491,58 @@ MonoBehaviour:
   baseMaterial: {fileID: 2100000, guid: df2470390a3274c3b863d070eed680a2, type: 2}
   grassFadeMaterial: {fileID: 2100000, guid: d2b569988bb1a466a8b19cd03d4b53b4, type: 2}
   floorTexture: {fileID: 2800000, guid: ab3e163f8f5c5427fa1f2c3761770b85, type: 3}
+  grassPrefab: {fileID: 919132149155446097, guid: 58c8b14743e314ef7bc89cd1cfb49305, type: 3}
+  barrierPrefab: {fileID: 919132149155446097, guid: 3aee059e94ebf47d285b56feea29ea74, type: 3}
+  barrierColumnPrefab: {fileID: 919132149155446097, guid: 7eab14a2d1eb94a5e94364aab609e502, type: 3}
+  barrierHalfPrefab: {fileID: 919132149155446097, guid: e12f049e5373f4643a27fdc8010ff960, type: 3}
+  barrierColumnHalfPrefab: {fileID: 919132149155446097, guid: 015e7170936dc49d4bf3c02f831b3e5b, type: 3}
+  barrierCornerPrefab: {fileID: 919132149155446097, guid: ad2f7f0b165eb4a4db3151cf8df10cd9, type: 3}
+  barrelPrefab: {fileID: 919132149155446097, guid: fb78d61a684f74282a75acaff9a65fee, type: 3}
+  boxSmallPrefab: {fileID: 919132149155446097, guid: 318870944769f4ee4828013785be9bd2, type: 3}
+  boxStackedPrefab: {fileID: 919132149155446097, guid: 337248df30df04236b48ce737eb2196b, type: 3}
+  cratesStackedPrefab: {fileID: 919132149155446097, guid: 366d0626e4c94455facb76487646cab1, type: 3}
+  lootCratePrefab: {fileID: 919132149155446097, guid: e8fca2cb36e844d25abb01ee469fb8d4, type: 3}
+  coinPrefab: {fileID: 919132149155446097, guid: 7f192ee0eefe94e55a06fef8692640fa, type: 3}
+  lootCrateHp: 5000
+  waterDecorPrefabs:
+  - {fileID: 919132149155446097, guid: 7c064fcb520d54c5aad6cafa905e4a5b, type: 3}
+  - {fileID: 919132149155446097, guid: 895d23b29c71f41b791549976f5c37aa, type: 3}
+  - {fileID: 919132149155446097, guid: 4a1854fe47f954dbda325aedbbf150dd, type: 3}
+  - {fileID: 919132149155446097, guid: a72830f04bd974f2995b372ec70375f2, type: 3}
+  - {fileID: 919132149155446097, guid: 2ed975f510abb4ee39757cb04a4bbc9e, type: 3}
+  steelPrefabs:
+  - {fileID: 919132149155446097, guid: 0461b67f6cd5f49278ba69254194e90b, type: 3}
+  - {fileID: 919132149155446097, guid: 9c867502362a74072b3e755fc5616b6f, type: 3}
+  - {fileID: 919132149155446097, guid: 512bc5ca394224b0bb27fc3d9daa1e8d, type: 3}
+  wallPrefabs:
+  - {fileID: 919132149155446097, guid: 3e7fa5902b6944d20aa2a94b4ef37a07, type: 3}
+  - {fileID: 919132149155446097, guid: 385bebbf4e71f4c8083c0a23ba669aca, type: 3}
+  - {fileID: 919132149155446097, guid: 4245b1d8eaa2647779f04efc9e329cb1, type: 3}
+  - {fileID: 919132149155446097, guid: c1fc46658fd5c44928c0a079b4b84642, type: 3}
+  flowerDecorPrefabs:
+  - {fileID: 919132149155446097, guid: 96ac8a2ea0bdd48ed8f58d81caa72f45, type: 3}
+  - {fileID: 919132149155446097, guid: 6d2f44fb2fe77406ab9ccc31fefd0689, type: 3}
+  - {fileID: 919132149155446097, guid: 0534f84a801e64260b45427b05c429e7, type: 3}
+  - {fileID: 919132149155446097, guid: f5c6a579317c045fa9e8ee3a7eeee70f, type: 3}
+  - {fileID: 919132149155446097, guid: cb90ee7e1eeb946a5b440dd91a4435fd, type: 3}
+  - {fileID: 919132149155446097, guid: 4f68f506528804b72bea096f33e3cbfb, type: 3}
+  - {fileID: 919132149155446097, guid: 216009f847c514785be6f64ddb67c6b5, type: 3}
+  - {fileID: 919132149155446097, guid: b8e6bffa420fc40c982715a3a11741d8, type: 3}
+  jumpPadPrefab: {fileID: 919132149155446097, guid: f02fe145be63f4e18bad8c22b7b51d7d, type: 3}
+  objectivePrefab: {fileID: 919132149155446097, guid: f02fe145be63f4e18bad8c22b7b51d7d, type: 3}
+  hillPrefabs:
+  - {fileID: 919132149155446097, guid: ce54540c2bf49403c87bd2856544dd35, type: 3}
+  - {fileID: 919132149155446097, guid: 5f1e89dc784734bfea4289fe661f9fd5, type: 3}
+  - {fileID: 919132149155446097, guid: 35a06946284c249548c1bb8da48d85a8, type: 3}
+  - {fileID: 919132149155446097, guid: 706d3f84b852f4a8783329d906790b0e, type: 3}
+  - {fileID: 919132149155446097, guid: 6a3937f3d4849421e9799b6ae8e205cb, type: 3}
+  mountainPrefabs:
+  - {fileID: 919132149155446097, guid: 4be7cbf7e38fb48019905bf7e48bf6ac, type: 3}
+  - {fileID: 919132149155446097, guid: 4d53857ad0fcb45d5a4d7c608ebe53eb, type: 3}
+  - {fileID: 919132149155446097, guid: a885dc07077b74db1bb6e45e843ea270, type: 3}
+  cloudPrefabs:
+  - {fileID: 919132149155446097, guid: 7321247e5d6194e15a8f17dd6aabe589, type: 3}
+  - {fileID: 919132149155446097, guid: 4fc150ef9361d4fed8338d745e72880d, type: 3}
   showLoadingScreen: 1
   minLoadingTime: 0.6
   buildOnAwake: 1

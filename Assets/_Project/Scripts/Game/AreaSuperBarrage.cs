@@ -85,6 +85,11 @@ public class AreaSuperBarrage : MonoBehaviour
     void OnDestroy()
     {
         if (zoneMat != null) Destroy(zoneMat);
+        for (int i = 0; i < activeProjectiles.Count; i++)
+        {
+            if (activeProjectiles[i].transform != null)
+                Destroy(activeProjectiles[i].transform.gameObject);
+        }
     }
 
     void Update()
@@ -200,8 +205,18 @@ public class AreaSuperBarrage : MonoBehaviour
                 health.TakeDamage(damagePerHit, true, attacker);
         }
 
+        Collider[] nearby = Physics.OverlapSphere(point, ImpactRadius, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < nearby.Length; i++)
+        {
+            LootCrate crate = nearby[i].GetComponentInParent<LootCrate>();
+            if (crate != null && !crate.IsBroken)
+                crate.TakeDamage(damagePerHit, attacker);
+        }
+
         if (!isArrow)
             SpawnBlastRing(point);
+
+        BattleVfx.Explosion(point, accentColor, isArrow ? 0.65f : 1.05f);
     }
 
     void SpawnBlastRing(Vector3 point)

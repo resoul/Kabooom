@@ -29,6 +29,7 @@ public class Bullet : MonoBehaviour
     public float range = 10f;
     public int damage = 600;
     public float radius = 0.12f;
+    Color accentColor = Color.white;
 
     static int nextSerial;
 
@@ -113,6 +114,7 @@ public class Bullet : MonoBehaviour
         bullet.damage = damage;
         bullet.speed = speed;
         bullet.range = range;
+        bullet.accentColor = color;
         return bullet;
     }
 
@@ -123,6 +125,9 @@ public class Bullet : MonoBehaviour
         TileZone zone;
         if (col.TryGetComponent(out zone))
             return zone.type == Tile.Water ? HitKind.Ignore : HitKind.Block;
+
+        LootCrate crate = col.GetComponentInParent<LootCrate>();
+        if (crate != null && !crate.IsBroken) return HitKind.Enemy;
 
         PlayerIdentity victim = col.GetComponentInParent<PlayerIdentity>();
         if (victim == null) return HitKind.Block;
@@ -151,10 +156,19 @@ public class Bullet : MonoBehaviour
             if (kind == HitKind.Enemy)
             {
                 Health health = hit.collider.GetComponentInParent<Health>();
-                if (health != null) health.TakeDamage(damage, true, attacker);
-                if (shooter != null) shooter.NotifyEnemyHit();
+                if (health != null)
+                {
+                    health.TakeDamage(damage, true, attacker);
+                    if (shooter != null) shooter.NotifyEnemyHit();
+                }
+                else
+                {
+                    LootCrate crate = hit.collider.GetComponentInParent<LootCrate>();
+                    if (crate != null) crate.TakeDamage(damage, attacker);
+                }
             }
 
+            BattleVfx.BulletHit(hit.point, accentColor);
             Destroy(gameObject);
             return;
         }

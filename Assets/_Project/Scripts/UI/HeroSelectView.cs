@@ -6,32 +6,28 @@ using UnityEngine.UIElements;
 public class HeroSelectView
 {
     const float MaxHealth = 6000f;
-    const float MaxWalkSpeed = 2.8f;
+    const float MaxWalkSpeed = 3.5f;
     const float MaxDamage = 1300f;
     const float MaxRange = 16f;
-    const float MaxStamina = 100f;
 
     readonly VisualElement root;
+    readonly VisualElement stageBg;
     readonly VisualElement grid;
-    readonly VisualElement detailAvatar;
-    readonly VisualElement detailCapsule;
     readonly Label detailRole;
+    readonly Label detailWeapon;
     readonly Label detailName;
     readonly Label detailDesc;
-    readonly Label detailWeapon;
     readonly Label hpVal;
-    readonly Label spdVal;
     readonly Label dmgVal;
     readonly Label rngVal;
-    readonly Label stmVal;
+    readonly Label spdVal;
     readonly VisualElement hpFill;
-    readonly VisualElement spdFill;
     readonly VisualElement dmgFill;
     readonly VisualElement rngFill;
-    readonly VisualElement stmFill;
+    readonly VisualElement spdFill;
     readonly Button selectBtn;
 
-    readonly List<VisualElement> cards = new List<VisualElement>();
+    readonly List<VisualElement> plates = new List<VisualElement>();
 
     UiModels.HeroOption[] heroes;
     int selectedIndex;
@@ -39,36 +35,61 @@ public class HeroSelectView
 
     public event Action BackClicked;
     public event Action<int> HeroSelected;
+    public event Action<int> PreviewChanged;
+    public event Action<Vector2> StageClicked;
 
     public HeroSelectView(VisualElement container, UiModels.HeroOption[] heroList)
     {
         heroes = heroList;
         root = container.Q<VisualElement>("root");
+        stageBg = container.Q<VisualElement>("lineup-bg");
         grid = container.Q<VisualElement>("grid");
-        detailAvatar = container.Q<VisualElement>("detail-avatar");
-        detailCapsule = container.Q<VisualElement>("detail-capsule");
         detailRole = container.Q<Label>("detail-role");
+        detailWeapon = container.Q<Label>("detail-weapon");
         detailName = container.Q<Label>("detail-name");
         detailDesc = container.Q<Label>("detail-desc");
-        detailWeapon = container.Q<Label>("detail-weapon");
         hpVal = container.Q<Label>("stat-hp-val");
-        spdVal = container.Q<Label>("stat-spd-val");
         dmgVal = container.Q<Label>("stat-dmg-val");
         rngVal = container.Q<Label>("stat-rng-val");
-        stmVal = container.Q<Label>("stat-stm-val");
+        spdVal = container.Q<Label>("stat-spd-val");
         hpFill = container.Q<VisualElement>("stat-hp-fill");
-        spdFill = container.Q<VisualElement>("stat-spd-fill");
         dmgFill = container.Q<VisualElement>("stat-dmg-fill");
         rngFill = container.Q<VisualElement>("stat-rng-fill");
-        stmFill = container.Q<VisualElement>("stat-stm-fill");
+        spdFill = container.Q<VisualElement>("stat-spd-fill");
         selectBtn = container.Q<Button>("select-btn");
 
         container.Q<Label>("count-label").text = heroes.Length + " HEROES";
         container.Q<Button>("back-btn").clicked += () => BackClicked?.Invoke();
-        selectBtn.clicked += ConfirmSelection;
+        selectBtn.clicked += () => HeroSelected?.Invoke(previewIndex);
 
-        BuildGrid();
+        VisualElement uiLayer = container.Q<VisualElement>("heroes-ui");
+        if (uiLayer != null) uiLayer.pickingMode = PickingMode.Ignore;
+        VisualElement spacer = container.Q<VisualElement>("heroes-spacer");
+        if (spacer != null) spacer.pickingMode = PickingMode.Ignore;
+
+        if (stageBg != null)
+        {
+            stageBg.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                Rect r = stageBg.layout;
+                if (r.width <= 1f || r.height <= 1f) return;
+                float u = Mathf.Clamp01(evt.localPosition.x / r.width);
+                float v = Mathf.Clamp01(1f - evt.localPosition.y / r.height);
+                StageClicked?.Invoke(new Vector2(u, v));
+            });
+        }
+
+        BuildNameplates();
         SetVisible(false);
+    }
+
+    public void SetStageTexture(RenderTexture rt)
+    {
+        if (stageBg == null || rt == null) return;
+        stageBg.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
+        stageBg.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+        stageBg.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+        stageBg.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
     }
 
     public void SetVisible(bool visible)
@@ -79,100 +100,68 @@ public class HeroSelectView
     public void Open(int currentHeroIndex)
     {
         selectedIndex = Mathf.Clamp(currentHeroIndex, 0, heroes.Length - 1);
-        Preview(selectedIndex);
+        Preview(selectedIndex, false);
         SetVisible(true);
     }
 
-    void BuildGrid()
+    public void SelectFromStage(int index)
+    {
+        if (index < 0 || index >= heroes.Length) return;
+        Preview(index, true);
+    }
+
+    void BuildNameplates()
     {
         grid.Clear();
-        cards.Clear();
+        plates.Clear();
 
         for (int i = 0; i < heroes.Length; i++)
         {
-            int index = i;
-            UiModels.HeroOption hero = heroes[i];
+            int idx = i;
+            UiModels.HeroOption h = heroes[i];
 
-            var card = new Button(() => Preview(index));
-            card.AddToClassList("hero-card");
+            var plate = new Button(() => Preview(idx, true));
+            plate.AddToClassList("hero-plate");
 
-            if (hero.portrait != null)
-            {
-                var portrait = new VisualElement();
-                portrait.AddToClassList("hero-card__portrait");
-                UiModels.SetContainBackground(portrait, new StyleBackground(hero.portrait));
-                card.Add(portrait);
-            }
-            else
-            {
-                var capsule = new VisualElement();
-                capsule.AddToClassList("hero-card__capsule");
-                capsule.style.backgroundColor = hero.color;
-                card.Add(capsule);
-            }
+            var nameLbl = new Label(h.name.ToUpperInvariant());
+            nameLbl.AddToClassList("hero-plate__name");
+            var roleLbl = new Label(h.role.ToUpperInvariant());
+            roleLbl.AddToClassList("hero-plate__role");
 
-            var nameLabel = new Label(hero.name);
-            nameLabel.AddToClassList("hero-card__name");
-
-            var roleLabel = new Label(hero.combatType + " \u2022 " + hero.role);
-            roleLabel.AddToClassList("hero-card__role");
-
-            card.Add(nameLabel);
-            card.Add(roleLabel);
-            grid.Add(card);
-            cards.Add(card);
+            plate.Add(nameLbl);
+            plate.Add(roleLbl);
+            grid.Add(plate);
+            plates.Add(plate);
         }
     }
 
-    void Preview(int index)
+    void Preview(int index, bool notifyStage)
     {
-        previewIndex = index;
-        UiModels.HeroOption hero = heroes[index];
+        previewIndex = Mathf.Clamp(index, 0, heroes.Length - 1);
+        UiModels.HeroOption h = heroes[previewIndex];
 
-        for (int i = 0; i < cards.Count; i++)
-        {
-            if (i == index) cards[i].AddToClassList("hero-card--selected");
-            else cards[i].RemoveFromClassList("hero-card--selected");
-        }
+        for (int i = 0; i < plates.Count; i++)
+            plates[i].EnableInClassList("hero-plate--active", i == previewIndex);
 
-        if (hero.portrait != null)
-        {
-            UiModels.SetContainBackground(detailAvatar, new StyleBackground(hero.portrait));
-            detailCapsule.style.display = DisplayStyle.None;
-        }
-        else
-        {
-            detailAvatar.style.backgroundImage = StyleKeyword.None;
-            detailCapsule.style.display = DisplayStyle.Flex;
-            detailCapsule.style.backgroundColor = hero.color;
-        }
-        detailRole.text = hero.combatType + " \u2022 " + hero.role;
-        detailName.text = hero.name;
-        detailDesc.text = hero.description;
-        detailWeapon.text = hero.weaponSummary;
+        detailRole.text = h.role.ToUpperInvariant();
+        detailWeapon.text = h.combatType;
+        detailName.text = h.name.ToUpperInvariant();
+        detailDesc.text = h.description;
 
-        SetBar(hpVal, hpFill, hero.health.ToString(), hero.health / MaxHealth);
-        SetBar(spdVal, spdFill, hero.walkSpeed.ToString("0.0"), hero.walkSpeed / MaxWalkSpeed);
-        SetBar(dmgVal, dmgFill, hero.damage.ToString(), hero.damage / MaxDamage);
-        SetBar(rngVal, rngFill, hero.range.ToString("0.0"), hero.range / MaxRange);
-        SetBar(stmVal, stmFill, hero.staminaLabel, hero.staminaValue / MaxStamina);
+        SetStat(hpVal, hpFill, h.health.ToString(), h.health / MaxHealth);
+        SetStat(dmgVal, dmgFill, h.damage.ToString(), h.damage / MaxDamage);
+        SetStat(rngVal, rngFill, h.range.ToString("0.0"), h.range / MaxRange);
+        SetStat(spdVal, spdFill, h.walkSpeed.ToString("0.0"), h.walkSpeed / MaxWalkSpeed);
 
-        bool isCurrent = previewIndex == selectedIndex;
-        selectBtn.text = isCurrent ? "SELECTED" : "SELECT HERO";
-        if (isCurrent) selectBtn.AddToClassList("hero-detail__select--active");
-        else selectBtn.RemoveFromClassList("hero-detail__select--active");
+        selectBtn.text = previewIndex == selectedIndex ? "SELECTED" : "SELECT";
+
+        if (notifyStage)
+            PreviewChanged?.Invoke(previewIndex);
     }
 
-    void ConfirmSelection()
+    static void SetStat(Label valLabel, VisualElement fill, string text, float norm)
     {
-        selectedIndex = previewIndex;
-        Preview(selectedIndex);
-        HeroSelected?.Invoke(selectedIndex);
-    }
-
-    static void SetBar(Label label, VisualElement fill, string text, float ratio)
-    {
-        label.text = text;
-        fill.style.width = new Length(Mathf.Clamp01(ratio) * 100f, LengthUnit.Percent);
+        valLabel.text = text;
+        fill.style.width = Length.Percent(Mathf.Clamp01(norm) * 100f);
     }
 }

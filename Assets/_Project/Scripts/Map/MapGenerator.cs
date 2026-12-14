@@ -118,7 +118,7 @@ public static class MapGenerator
             Blobs(Tile.Grass, p.grassBlobs, p.grassSize);
 
             Scatter(Tile.Barrel, p.barrels);
-            Scatter(Tile.PowerCrate, p.powerCrates);
+            Scatter(Tile.PowerCrate, p.powerCrates > 0 ? p.powerCrates : 2);
             Scatter(Tile.JumpPad, p.jumpPads);
             Scatter(Tile.Flower, p.flowers);
 

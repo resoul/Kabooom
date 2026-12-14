@@ -114,6 +114,12 @@ public class Shooter : MonoBehaviour
             superTimer = Mathf.Min(superCooldown, superTimer + SuperHitBonusSeconds);
     }
 
+    public void AddSuperCharge(float fraction)
+    {
+        if (superCooldown <= 0f || fraction <= 0f) return;
+        superTimer = Mathf.Min(superCooldown, superTimer + superCooldown * fraction);
+    }
+
     public void ResetOnRespawn()
     {
         stamina = Mathf.Max(1, staminaSlots);
@@ -224,8 +230,16 @@ public class Shooter : MonoBehaviour
             if (kind == Bullet.HitKind.Enemy)
             {
                 Health targetHealth = LineBuffer[i].collider.GetComponentInParent<Health>();
-                if (targetHealth != null) targetHealth.TakeDamage(dmg, true, identity);
-                NotifyEnemyHit();
+                if (targetHealth != null)
+                {
+                    targetHealth.TakeDamage(dmg, true, identity);
+                    NotifyEnemyHit();
+                }
+                else
+                {
+                    LootCrate crate = LineBuffer[i].collider.GetComponentInParent<LootCrate>();
+                    if (crate != null) crate.TakeDamage(dmg, identity);
+                }
             }
             return;
         }
@@ -269,6 +283,20 @@ public class Shooter : MonoBehaviour
 
             targetHealth.TakeDamage(dmg, true, identity);
             hitAny = true;
+        }
+
+        Collider[] nearby = Physics.OverlapSphere(transform.position, meleeRange, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < nearby.Length; i++)
+        {
+            LootCrate crate = nearby[i].GetComponentInParent<LootCrate>();
+            if (crate == null || crate.IsBroken) continue;
+
+            Vector3 delta = crate.transform.position - transform.position;
+            delta.y = 0f;
+            float sqr = delta.sqrMagnitude;
+            if (sqr > maxSqr) continue;
+            if (sqr > 0.01f && Vector3.Dot(direction, delta.normalized) < cosHalf) continue;
+            crate.TakeDamage(dmg, identity);
         }
 
         if (hitAny) NotifyEnemyHit();

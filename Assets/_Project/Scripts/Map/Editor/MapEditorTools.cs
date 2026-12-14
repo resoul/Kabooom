@@ -64,7 +64,7 @@ public static class MapEditorTools
                 crateRects = 3, crateMin = 1, crateMax = 3,
                 wallRects = 2, wallMin = 1, wallMax = 3,
                 steelLines = 2, steelLength = 3,
-                barrels = 2, powerCrates = 0, jumpPads = 1, flowers = 3,
+                barrels = 2, powerCrates = 2, jumpPads = 1, flowers = 3,
                 centerObjective = true, objectiveRadius = 2
             };
         });

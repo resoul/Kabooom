@@ -1,0 +1,49 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="root" class="lb">
+        <ui:VisualElement class="lb__header">
+            <ui:Button name="back-btn" text="BACK" class="lb__back" />
+            <ui:VisualElement class="lb__banner">
+                <ui:Label text="RANKING" class="lb__title" />
+            </ui:VisualElement>
+            <ui:Label text="SEASON 1" class="lb__season" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="lb__body">
+            <ui:VisualElement class="lb__podium-col">
+                <ui:VisualElement name="podium-stage" class="lb__podium-stage">
+                    <ui:VisualElement class="lb__podium-badges">
+                        <ui:VisualElement class="podium-badge podium-badge--silver">
+                            <ui:Label text="#2" class="podium-badge__rank podium-badge__rank--silver" />
+                            <ui:Label name="top2-name" text="SHADOW_ARROW" class="podium-badge__name" />
+                            <ui:Label name="top2-score" text="4510" class="podium-badge__score" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="podium-badge podium-badge--gold">
+                            <ui:Label text="#1" class="podium-badge__rank podium-badge__rank--gold" />
+                            <ui:Label name="top1-name" text="BRAWL_KING" class="podium-badge__name" />
+                            <ui:Label name="top1-score" text="4850" class="podium-badge__score" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="podium-badge podium-badge--bronze">
+                            <ui:Label text="#3" class="podium-badge__rank podium-badge__rank--bronze" />
+                            <ui:Label name="top3-name" text="ARCANE_LORD" class="podium-badge__name" />
+                            <ui:Label name="top3-score" text="4290" class="podium-badge__score" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="lb__card">
+                <ui:VisualElement class="lb__table-head">
+                    <ui:Label text="#" class="lb__col lb__col--rank lb__head-txt" />
+                    <ui:Label text="PLAYER" class="lb__col lb__col--name lb__head-txt" />
+                    <ui:Label text="HERO" class="lb__col lb__col--hero lb__head-txt" />
+                    <ui:Label text="WINS" class="lb__col lb__col--wins lb__head-txt" />
+                    <ui:Label text="TROPHIES" class="lb__col lb__col--trophies lb__head-txt" />
+                </ui:VisualElement>
+
+                <ui:ScrollView name="leaderboard-list" class="lb__scroll" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

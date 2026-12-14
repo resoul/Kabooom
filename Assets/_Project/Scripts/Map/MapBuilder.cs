@@ -44,7 +44,36 @@ public static class MapBuilder
         return new Vector3((col - g.Cols / 2f) * Cell, 0f, (g.Rows / 2f - row) * Cell);
     }
 
-    public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true, Material grassFadeMaterial = null, float grassHeight = DefaultGrassHeight, Texture2D floorTexture = null)
+    public struct PerimeterPrefabs
+    {
+        public GameObject barrier;
+        public GameObject barrierColumn;
+        public GameObject barrierHalf;
+        public GameObject barrierColumnHalf;
+        public GameObject barrierCorner;
+    }
+
+    public struct DecorPrefabs
+    {
+        public GameObject barrel;
+        public GameObject boxSmall;
+        public GameObject boxStacked;
+        public GameObject cratesStacked;
+        public GameObject lootCrate;
+        public GameObject coin;
+        public int lootCrateHp;
+        public GameObject[] waterDecor;
+        public GameObject[] steel;
+        public GameObject[] walls;
+        public GameObject[] flowerDecor;
+        public GameObject jumpPad;
+        public GameObject objective;
+        public GameObject[] hills;
+        public GameObject[] mountains;
+        public GameObject[] clouds;
+    }
+
+    public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true, Material grassFadeMaterial = null, float grassHeight = DefaultGrassHeight, Texture2D floorTexture = null, GameObject grassPrefab = null, PerimeterPrefabs perimeter = default, DecorPrefabs decor = default)
     {
         DestroyOld();
 
@@ -85,8 +114,74 @@ public static class MapBuilder
                     continue;
                 }
 
+                if (t == Tile.PowerCrate)
+                {
+                    SpawnLootCrate(c, root.transform, visual, decor, baseMaterial);
+                    continue;
+                }
+
+                if (t == Tile.Barrel && decor.barrel != null)
+                {
+                    SpawnDecorProp(decor.barrel, c, x, y, visual, 0.92f, "Barrel");
+                    continue;
+                }
+
+                if (t == Tile.Crate)
+                {
+                    GameObject crateModel = PickCrateDecor(x, y, decor);
+                    if (crateModel != null)
+                    {
+                        SpawnDecorProp(crateModel, c, x, y, visual, 0.96f, "Crate");
+                        continue;
+                    }
+                }
+
+                if (t == Tile.Water && decor.waterDecor != null && decor.waterDecor.Length > 0)
+                    TrySpawnWaterDecor(c, x, y, visual, decor.waterDecor);
+
+                if (t == Tile.RedBlock && decor.walls != null && decor.walls.Length > 0)
+                {
+                    GameObject wallModel = PickFromArray(x, y, decor.walls);
+                    if (wallModel != null)
+                    {
+                        SpawnWallProp(wallModel, grid, c, x, y, visual);
+                        continue;
+                    }
+                }
+
+                if (t == Tile.JumpPad && decor.jumpPad != null)
+                {
+                    SpawnDecorProp(decor.jumpPad, c + Vector3.up * 0.01f, x, y, visual, 0.92f, "JumpPad");
+                    continue;
+                }
+
+                if (t == Tile.Objective && decor.objective != null)
+                {
+                    SpawnDecorProp(decor.objective, c + Vector3.up * 0.01f, x, y, visual, 0.96f, "Objective");
+                    continue;
+                }
+
+                if (t == Tile.Steel && decor.steel != null && decor.steel.Length > 0)
+                {
+                    GameObject steelModel = PickFromArray(x, y, decor.steel);
+                    if (steelModel != null)
+                    {
+                        SpawnDecorProp(steelModel, c, x, y, visual, 0.95f, "Steel");
+                        continue;
+                    }
+                }
+
                 if (t == Tile.Flower)
                 {
+                    if (decor.flowerDecor != null && decor.flowerDecor.Length > 0)
+                    {
+                        GameObject flowerModel = PickFromArray(x, y, decor.flowerDecor);
+                        if (flowerModel != null)
+                        {
+                            SpawnDecorProp(flowerModel, c, x, y, visual, 0.72f, "Decor");
+                            continue;
+                        }
+                    }
                     Add(batches, "FlowerStem", cylinder, StemColor,
                         Matrix4x4.TRS(c + Vector3.up * 0.2f, Quaternion.identity, new Vector3(0.12f, 0.2f, 0.12f)));
                     Add(batches, "FlowerBloom", sphere, FlowerColor,
@@ -119,18 +214,26 @@ public static class MapBuilder
                 }
                 floorRend.sharedMaterial = floorMat;
             }
+            else if (kv.Key == "Water" && obj.TryGetComponent(out Renderer waterRend))
+            {
+                Material waterMat = CreateMaterial(baseMaterial, new Color(0.14f, 0.56f, 0.85f), "WaterSurface");
+                if (waterMat.HasProperty("_Smoothness")) waterMat.SetFloat("_Smoothness", 0.85f);
+                if (waterMat.HasProperty("_Glossiness")) waterMat.SetFloat("_Glossiness", 0.85f);
+                waterRend.sharedMaterial = waterMat;
+            }
         }
 
         if (grassCells.Count > 0)
         {
             var grassRoot = Group(visual, "Grass");
             grassRoot.gameObject.AddComponent<GrassFader>()
-                .Init(grid, grassCells, grassHeight, GrassColor, baseMaterial, grassFadeMaterial);
+                .Init(grid, grassCells, grassHeight, GrassColor, baseMaterial, grassFadeMaterial, grassPrefab);
         }
 
         BuildColliders(grid, colliders);
         BuildSpawns(grid, spawns);
-        BuildBounds(W, H, bounds);
+        BuildBounds(W, H, bounds, visual, perimeter);
+        BuildSurrounding(W, H, visual, baseMaterial, floorTexture, decor);
 
         if (setupCamera) SetupCamera();
         return root;
@@ -158,6 +261,7 @@ public static class MapBuilder
     {
         trigger = false;
         height = WallHeight;
+        if (t == Tile.PowerCrate) return false;
         if (MapGrid.BlocksMovement(t)) return true;
         switch (t)
         {
@@ -235,13 +339,323 @@ public static class MapBuilder
         }
     }
 
-    static void BuildBounds(float W, float H, Transform parent)
+    static void BuildSurrounding(float W, float H, Transform visualParent, Material baseMaterial, Texture2D floorTexture, DecorPrefabs decor)
+    {
+        Transform root = Group(visualParent, "OutsideBackground");
+
+        float outerW = W + 48f;
+        float outerH = H + 48f;
+        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.name = "OuterGround";
+        Object.Destroy(ground.GetComponent<Collider>());
+        ground.transform.SetParent(root, false);
+        ground.transform.position = new Vector3(0f, -0.14f, 0f);
+        ground.transform.localScale = new Vector3(outerW, 0.1f, outerH);
+
+        if (ground.TryGetComponent(out Renderer rend))
+        {
+            Color tint = floorTexture != null ? new Color(0.8f, 0.76f, 0.7f) : new Color(0.48f, 0.44f, 0.38f);
+            Material mat = CreateMaterial(baseMaterial, tint, "OuterFloor");
+            if (floorTexture != null)
+            {
+                mat.mainTexture = floorTexture;
+                mat.mainTextureScale = new Vector2(outerW / 5f, outerH / 5f);
+                if (mat.HasProperty("_BaseMap"))
+                {
+                    mat.SetTexture("_BaseMap", floorTexture);
+                    mat.SetTextureScale("_BaseMap", new Vector2(outerW / 5f, outerH / 5f));
+                }
+            }
+            rend.sharedMaterial = mat;
+        }
+
+        SpawnOutsideRing(root, W, H, 3.8f, 4.5f, 3.8f, -0.09f, decor.hills, "Hill");
+        SpawnOutsideRing(root, W, H, 8.5f, 6.5f, 6.5f, -0.09f, decor.mountains, "Mountain");
+        SpawnOutsideRing(root, W, H, 6.0f, 12.0f, 4.5f, 7.2f, decor.clouds, "Cloud");
+    }
+
+    static void SpawnOutsideRing(Transform root, float W, float H, float offset, float spacing, float targetWidth, float baseY, GameObject[] prefabs, string prefix)
+    {
+        if (prefabs == null || prefabs.Length == 0) return;
+
+        float halfW = W * 0.5f + offset;
+        float halfH = H * 0.5f + offset;
+
+        int idx = 0;
+        for (float x = -halfW; x <= halfW; x += spacing)
+        {
+            SpawnOutsideProp(prefabs, idx++, new Vector3(x, baseY, halfH), targetWidth, root, prefix);
+            SpawnOutsideProp(prefabs, idx++, new Vector3(x, baseY, -halfH), targetWidth, root, prefix);
+        }
+        for (float z = -halfH + spacing; z <= halfH - spacing; z += spacing)
+        {
+            SpawnOutsideProp(prefabs, idx++, new Vector3(halfW, baseY, z), targetWidth, root, prefix);
+            SpawnOutsideProp(prefabs, idx++, new Vector3(-halfW, baseY, z), targetWidth, root, prefix);
+        }
+    }
+
+    static void SpawnOutsideProp(GameObject[] prefabs, int seedIndex, Vector3 pos, float targetWidth, Transform root, string prefix)
+    {
+        GameObject prefab = prefabs[seedIndex % prefabs.Length];
+        if (prefab == null) return;
+
+        int hash = Mathf.Abs((seedIndex + 1) * 73856093);
+        float jitterX = ((hash % 100) / 100f - 0.5f) * 1.1f;
+        float jitterZ = (((hash / 100) % 100) / 100f - 0.5f) * 1.1f;
+        float yaw = ((hash >> 4) & 7) * 45f;
+
+        Bounds b = MeasurePrefabBounds(prefab);
+        float maxXZ = Mathf.Max(b.size.x, b.size.z);
+        float scale = maxXZ > 0.01f ? targetWidth / maxXZ : 1f;
+        float yOffset = pos.y - b.min.y * scale;
+
+        GameObject go = Object.Instantiate(prefab, new Vector3(pos.x + jitterX, yOffset, pos.z + jitterZ), Quaternion.Euler(0f, yaw, 0f), root);
+        go.name = prefix + "_" + seedIndex;
+        go.transform.localScale = Vector3.one * scale;
+        StripColliders(go);
+    }
+
+    static void BuildBounds(float W, float H, Transform parent, Transform visualParent, PerimeterPrefabs perimeter)
     {
         const float t = 2f, h = 6f;
         AddWall(parent, new Vector3(-W / 2f - t / 2f, h / 2f, 0), new Vector3(t, h, H + 2 * t));
         AddWall(parent, new Vector3(W / 2f + t / 2f, h / 2f, 0), new Vector3(t, h, H + 2 * t));
         AddWall(parent, new Vector3(0, h / 2f, H / 2f + t / 2f), new Vector3(W + 2 * t, h, t));
         AddWall(parent, new Vector3(0, h / 2f, -H / 2f - t / 2f), new Vector3(W + 2 * t, h, t));
+
+        BuildPerimeter(W, H, visualParent, perimeter);
+    }
+
+    static void BuildPerimeter(float W, float H, Transform visualParent, PerimeterPrefabs p)
+    {
+        GameObject mainSeg = p.barrier != null ? p.barrier : p.barrierColumn;
+        if (mainSeg == null) return;
+
+        Bounds mainBounds = MeasurePrefabBounds(mainSeg);
+        float targetHeight = 1.25f;
+        float baseScale = mainBounds.size.y > 0.01f ? targetHeight / mainBounds.size.y : 0.5f;
+        bool lengthAlongX = mainBounds.size.x >= mainBounds.size.z;
+        float rawLen = lengthAlongX ? mainBounds.size.x : mainBounds.size.z;
+        float rawThick = lengthAlongX ? mainBounds.size.z : mainBounds.size.x;
+        if (rawLen < 0.01f) return;
+
+        float segLen = rawLen * baseScale;
+        float edgeOffset = rawThick * baseScale * 0.5f;
+        float yOffset = -mainBounds.min.y * baseScale;
+
+        Transform root = Group(visualParent, "Perimeter");
+
+        float cornerArm = 0f;
+        if (p.barrierCorner != null)
+        {
+            Bounds cb = MeasurePrefabBounds(p.barrierCorner);
+            cornerArm = Mathf.Max(cb.size.x, cb.size.z) * baseScale * 0.5f;
+            float cy = -cb.min.y * baseScale;
+            PlaceCorner(p.barrierCorner, root, cb, new Vector3(-W / 2f - edgeOffset, cy, H / 2f + edgeOffset), +1f, -1f, baseScale);
+            PlaceCorner(p.barrierCorner, root, cb, new Vector3(W / 2f + edgeOffset, cy, H / 2f + edgeOffset), -1f, -1f, baseScale);
+            PlaceCorner(p.barrierCorner, root, cb, new Vector3(W / 2f + edgeOffset, cy, -H / 2f - edgeOffset), -1f, +1f, baseScale);
+            PlaceCorner(p.barrierCorner, root, cb, new Vector3(-W / 2f - edgeOffset, cy, -H / 2f - edgeOffset), +1f, +1f, baseScale);
+        }
+
+        float spanW = Mathf.Max(segLen, W - cornerArm * 2f);
+        float spanH = Mathf.Max(segLen, H - cornerArm * 2f);
+
+        PlaceSide(root, p, lengthAlongX, baseScale, segLen, yOffset, spanW,
+            new Vector3(-spanW * 0.5f, 0f, H / 2f + edgeOffset), Vector3.right, 0f);
+        PlaceSide(root, p, lengthAlongX, baseScale, segLen, yOffset, spanW,
+            new Vector3(-spanW * 0.5f, 0f, -H / 2f - edgeOffset), Vector3.right, 180f);
+        PlaceSide(root, p, lengthAlongX, baseScale, segLen, yOffset, spanH,
+            new Vector3(W / 2f + edgeOffset, 0f, -spanH * 0.5f), Vector3.forward, 90f);
+        PlaceSide(root, p, lengthAlongX, baseScale, segLen, yOffset, spanH,
+            new Vector3(-W / 2f - edgeOffset, 0f, -spanH * 0.5f), Vector3.forward, -90f);
+    }
+
+    static void PlaceSide(Transform root, PerimeterPrefabs p, bool lengthAlongX, float baseScale,
+                          float segLen, float yOffset, float span, Vector3 start, Vector3 dir, float yaw)
+    {
+        int count = Mathf.Max(1, Mathf.RoundToInt(span / segLen));
+        float step = span / count;
+        float lenMult = step / segLen;
+        float baseYaw = (lengthAlongX ? 0f : 90f) + yaw;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject prefab = (i % 2 == 1 && p.barrierColumn != null)
+                ? p.barrierColumn
+                : (p.barrier != null ? p.barrier : p.barrierColumn);
+            if (i == 0 && p.barrierColumnHalf != null && count > 2 && lenMult < 0.7f)
+                prefab = p.barrierColumnHalf;
+
+            Vector3 pos = start + dir * ((i + 0.5f) * step);
+            pos.y = yOffset;
+
+            GameObject go = Object.Instantiate(prefab, pos, Quaternion.Euler(0f, baseYaw, 0f), root);
+            go.transform.localScale = lengthAlongX
+                ? new Vector3(baseScale * lenMult, baseScale, baseScale)
+                : new Vector3(baseScale, baseScale, baseScale * lenMult);
+            StripColliders(go);
+        }
+    }
+
+    static void PlaceCorner(GameObject prefab, Transform root, Bounds cb, Vector3 pos,
+                            float wantXDir, float wantZDir, float scale)
+    {
+        float localX = cb.center.x >= 0f ? 1f : -1f;
+        float localZ = cb.center.z >= 0f ? 1f : -1f;
+        float bestYaw = 0f;
+        float bestScore = -999f;
+        for (int k = 0; k < 4; k++)
+        {
+            float yaw = k * 90f;
+            Vector3 rotated = Quaternion.Euler(0f, yaw, 0f) * new Vector3(localX, 0f, localZ);
+            float score = rotated.x * wantXDir + rotated.z * wantZDir;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestYaw = yaw;
+            }
+        }
+
+        GameObject go = Object.Instantiate(prefab, pos, Quaternion.Euler(0f, bestYaw, 0f), root);
+        go.transform.localScale = Vector3.one * scale;
+        StripColliders(go);
+    }
+
+    static Bounds MeasurePrefabBounds(GameObject prefab)
+    {
+        GameObject temp = Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+        Renderer[] renderers = temp.GetComponentsInChildren<Renderer>(true);
+        Bounds b = renderers.Length > 0 ? renderers[0].bounds : new Bounds(Vector3.zero, Vector3.one);
+        for (int i = 1; i < renderers.Length; i++)
+            b.Encapsulate(renderers[i].bounds);
+        Object.DestroyImmediate(temp);
+        return b;
+    }
+
+    static void TrySpawnWaterDecor(Vector3 center, int x, int y, Transform parent, GameObject[] prefabs)
+    {
+        int hash = Mathf.Abs((x * 73856093) ^ (y * 19349663));
+        if ((hash % 10) >= 4) return;
+
+        GameObject prefab = prefabs[(hash / 10) % prefabs.Length];
+        if (prefab == null) return;
+
+        Bounds b = MeasurePrefabBounds(prefab);
+        float maxXZ = Mathf.Max(b.size.x, b.size.z);
+        float scale = maxXZ > 0.01f ? (Cell * 0.65f) / maxXZ : 1f;
+        float yOffset = -b.min.y * scale + 0.01f;
+        float yaw = ((hash >> 3) & 7) * 45f;
+
+        GameObject go = Object.Instantiate(prefab, center + Vector3.up * yOffset, Quaternion.Euler(0f, yaw, 0f), parent);
+        go.name = "WaterDecor_" + x + "_" + y;
+        go.transform.localScale = Vector3.one * scale;
+        StripColliders(go);
+    }
+
+    static void SpawnWallProp(GameObject prefab, MapGrid grid, Vector3 center, int x, int y, Transform parent)
+    {
+        Bounds b = MeasurePrefabBounds(prefab);
+        bool lengthAlongX = b.size.x >= b.size.z;
+        float rawLen = lengthAlongX ? b.size.x : b.size.z;
+        float rawThick = lengthAlongX ? b.size.z : b.size.x;
+        float lenScale = rawLen > 0.01f ? Cell / rawLen : 1f;
+        float thickScale = rawThick > 0.01f ? Mathf.Min(lenScale, (Cell * 0.95f) / rawThick) : lenScale;
+        float heightScale = b.size.y > 0.01f ? Mathf.Max(lenScale, 1.25f / b.size.y) : lenScale;
+
+        bool hasH = (grid.InBounds(x - 1, y) && grid.Get(x - 1, y) == Tile.RedBlock) ||
+                    (grid.InBounds(x + 1, y) && grid.Get(x + 1, y) == Tile.RedBlock);
+        bool hasV = (grid.InBounds(x, y - 1) && grid.Get(x, y - 1) == Tile.RedBlock) ||
+                    (grid.InBounds(x, y + 1) && grid.Get(x, y + 1) == Tile.RedBlock);
+
+        float yaw = lengthAlongX ? 0f : 90f;
+        if (hasV && !hasH) yaw += 90f;
+
+        float yOffset = -b.min.y * heightScale;
+        GameObject go = Object.Instantiate(prefab, center + Vector3.up * yOffset, Quaternion.Euler(0f, yaw, 0f), parent);
+        go.name = "Wall_" + x + "_" + y;
+        go.transform.localScale = lengthAlongX
+            ? new Vector3(lenScale, heightScale, thickScale)
+            : new Vector3(thickScale, heightScale, lenScale);
+        StripColliders(go);
+    }
+
+    static GameObject PickFromArray(int x, int y, GameObject[] items)
+    {
+        if (items == null || items.Length == 0) return null;
+        int hash = Mathf.Abs((x * 73856093) ^ (y * 19349663));
+        return items[hash % items.Length];
+    }
+
+    static GameObject PickCrateDecor(int x, int y, DecorPrefabs d)
+    {
+        int count = 0;
+        if (d.boxSmall != null) count++;
+        if (d.boxStacked != null) count++;
+        if (d.cratesStacked != null) count++;
+        if (count == 0) return null;
+
+        int h = Mathf.Abs((x * 73856093) ^ (y * 19349663)) % count;
+        if (d.boxSmall != null && h-- == 0) return d.boxSmall;
+        if (d.boxStacked != null && h-- == 0) return d.boxStacked;
+        return d.cratesStacked != null ? d.cratesStacked : (d.boxStacked != null ? d.boxStacked : d.boxSmall);
+    }
+
+    static void SpawnDecorProp(GameObject prefab, Vector3 center, int x, int y, Transform parent, float cellFit, string prefix)
+    {
+        Bounds b = MeasurePrefabBounds(prefab);
+        float maxXZ = Mathf.Max(b.size.x, b.size.z);
+        float scale = maxXZ > 0.01f ? (Cell * cellFit) / maxXZ : 1f;
+        float yOffset = -b.min.y * scale;
+        float yaw = (((x * 73856093) ^ (y * 19349663)) & 3) * 90f;
+
+        GameObject go = Object.Instantiate(prefab, center + Vector3.up * yOffset, Quaternion.Euler(0f, yaw, 0f), parent);
+        go.name = prefix + "_" + x + "_" + y;
+        go.transform.localScale = Vector3.one * scale;
+        StripColliders(go);
+    }
+
+    static void SpawnLootCrate(Vector3 center, Transform root, Transform visualParent, DecorPrefabs decor, Material baseMaterial)
+    {
+        var go = new GameObject("LootCrate");
+        go.transform.SetParent(visualParent, false);
+        go.transform.position = center;
+
+        var col = go.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, 0.5f, 0f);
+        col.size = new Vector3(0.94f, 1f, 0.94f);
+
+        GameObject model = decor.lootCrate != null ? decor.lootCrate : decor.boxSmall;
+        if (model != null)
+        {
+            Bounds b = MeasurePrefabBounds(model);
+            float maxXZ = Mathf.Max(b.size.x, b.size.z);
+            float scale = maxXZ > 0.01f ? (Cell * 0.94f) / maxXZ : 1f;
+            GameObject visual = Object.Instantiate(model, go.transform);
+            visual.name = "Visual";
+            visual.transform.localPosition = new Vector3(0f, -b.min.y * scale, 0f);
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one * scale;
+            StripColliders(visual);
+        }
+        else
+        {
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(visual.GetComponent<Collider>());
+            visual.transform.SetParent(go.transform, false);
+            visual.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+            visual.transform.localScale = new Vector3(0.94f, 1f, 0.94f);
+            if (visual.TryGetComponent(out Renderer rend))
+                rend.sharedMaterial = CreateMaterial(baseMaterial, OrangeColor, "PowerCrate");
+        }
+
+        var crate = go.AddComponent<LootCrate>();
+        crate.Init(decor.lootCrateHp > 0 ? decor.lootCrateHp : 5000, decor.coin, root);
+    }
+
+    static void StripColliders(GameObject go)
+    {
+        foreach (Collider c in go.GetComponentsInChildren<Collider>(true))
+            Object.Destroy(c);
     }
 
     static void AddWall(Transform parent, Vector3 center, Vector3 size)
@@ -331,7 +745,7 @@ public static class MapBuilder
         return m;
     }
 
-    static void DestroyOld()
+    public static void DestroyOld()
     {
         GameObject old;
         while ((old = GameObject.Find(RootName)) != null)

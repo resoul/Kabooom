@@ -40,6 +40,8 @@ public static class BattleUiSetup
         battleUi.loadingStyle = LoadStyle("Loading/LoadingView.uss");
         battleUi.settingsTree = LoadTree("Settings/SettingsView.uxml");
         battleUi.settingsStyle = LoadStyle("Settings/SettingsView.uss");
+        battleUi.leaderboardTree = LoadTree("Leaderboard/LeaderboardView.uxml");
+        battleUi.leaderboardStyle = LoadStyle("Leaderboard/LeaderboardView.uss");
 
         battleUi.heroes = LoadHeroes();
         battleUi.maps = LoadMaps();
@@ -98,6 +100,121 @@ public static class BattleUiSetup
         {
             var groundTex = AssetDatabase.LoadAssetAtPath<Texture2D>(MaterialsFolder + "/ground.jpeg");
             if (groundTex != null) mapManager.floorTexture = groundTex;
+        }
+
+        if (mapManager.grassPrefab == null)
+        {
+            var treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/KayKit/Resource/trees_A_large.fbx");
+            if (treePrefab != null) mapManager.grassPrefab = treePrefab;
+        }
+
+        const string dungeonFolder = "Assets/KayKit/Resource/Dungeon";
+        if (mapManager.barrierPrefab == null)
+            mapManager.barrierPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/barrier.fbx");
+        if (mapManager.barrierColumnPrefab == null)
+            mapManager.barrierColumnPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/barrier_column.fbx");
+        if (mapManager.barrierHalfPrefab == null)
+            mapManager.barrierHalfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/barrier_half.fbx");
+        if (mapManager.barrierColumnHalfPrefab == null)
+            mapManager.barrierColumnHalfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/barrier_colum_half.fbx");
+        if (mapManager.barrierCornerPrefab == null)
+            mapManager.barrierCornerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/barrier_corner.fbx");
+
+        if (mapManager.barrelPrefab == null)
+            mapManager.barrelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/barrel_large_decorated.fbx");
+        if (mapManager.boxSmallPrefab == null)
+            mapManager.boxSmallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/box_small.fbx");
+        if (mapManager.boxStackedPrefab == null)
+            mapManager.boxStackedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/box_stacked.fbx");
+        if (mapManager.cratesStackedPrefab == null)
+            mapManager.cratesStackedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/crates_stacked.fbx");
+        if (mapManager.lootCratePrefab == null)
+            mapManager.lootCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/box_small_decorated.fbx");
+        if (mapManager.coinPrefab == null)
+            mapManager.coinPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/coin_stack_medium.fbx");
+
+        if (mapManager.waterDecorPrefabs == null || mapManager.waterDecorPrefabs.Length == 0)
+        {
+            const string resFolder = "Assets/KayKit/Resource";
+            mapManager.waterDecorPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/waterlily_A.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/waterlily_B.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/waterplant_A.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/waterplant_B.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/waterplant_C.fbx")
+            };
+        }
+
+        if (mapManager.steelPrefabs == null || mapManager.steelPrefabs.Length == 0)
+        {
+            mapManager.steelPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/pillar.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/column.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/pillar_decorated.fbx")
+            };
+        }
+
+        if (mapManager.wallPrefabs == null || mapManager.wallPrefabs.Length == 0)
+        {
+            mapManager.wallPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/wall.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/wall_cracked.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/wall_pillar.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/wall_broken.fbx")
+            };
+        }
+        if (mapManager.jumpPadPrefab == null)
+            mapManager.jumpPadPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/floor_tile_big_grate.fbx");
+        if (mapManager.objectivePrefab == null)
+            mapManager.objectivePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/floor_tile_big_grate.fbx");
+
+        if (mapManager.flowerDecorPrefabs == null || mapManager.flowerDecorPrefabs.Length == 0)
+        {
+            const string resFolder = "Assets/KayKit/Resource";
+            mapManager.flowerDecorPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/tree_single_A_cut.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/tree_single_B_cut.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/rock_single_A.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/rock_single_B.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/rock_single_C.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/rock_single_D.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(resFolder + "/rock_single_E.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(dungeonFolder + "/rubble_half.fbx")
+            };
+        }
+
+        const string envFolder = "Assets/KayKit/Resource";
+        if (mapManager.hillPrefabs == null || mapManager.hillPrefabs.Length == 0)
+        {
+            mapManager.hillPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/hills_A_trees.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/hills_B_trees.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/hills_C_trees.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/tree_single_A.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/tree_single_B.fbx")
+            };
+        }
+        if (mapManager.mountainPrefabs == null || mapManager.mountainPrefabs.Length == 0)
+        {
+            mapManager.mountainPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/mountain_A_grass_trees.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/mountain_B_grass_trees.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/mountain_C_grass_trees.fbx")
+            };
+        }
+        if (mapManager.cloudPrefabs == null || mapManager.cloudPrefabs.Length == 0)
+        {
+            mapManager.cloudPrefabs = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/cloud_big.fbx"),
+                AssetDatabase.LoadAssetAtPath<GameObject>(envFolder + "/cloud_small.fbx")
+            };
         }
 
         EditorUtility.SetDirty(mapManager);

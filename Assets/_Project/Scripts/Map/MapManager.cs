@@ -14,6 +14,36 @@ public class MapManager : MonoBehaviour
     [Tooltip("Optional ground texture tiled across the arena floor.")]
     public Texture2D floorTexture;
 
+    [Tooltip("Optional prefab used to render Grass tiles (e.g. trees_A_large).")]
+    public GameObject grassPrefab;
+
+    [Header("Perimeter Barriers")]
+    public GameObject barrierPrefab;
+    public GameObject barrierColumnPrefab;
+    public GameObject barrierHalfPrefab;
+    public GameObject barrierColumnHalfPrefab;
+    public GameObject barrierCornerPrefab;
+
+    [Header("Decor & Loot")]
+    public GameObject barrelPrefab;
+    public GameObject boxSmallPrefab;
+    public GameObject boxStackedPrefab;
+    public GameObject cratesStackedPrefab;
+    public GameObject lootCratePrefab;
+    public GameObject coinPrefab;
+    public int lootCrateHp = 5000;
+    public GameObject[] waterDecorPrefabs;
+    public GameObject[] steelPrefabs;
+    public GameObject[] wallPrefabs;
+    public GameObject[] flowerDecorPrefabs;
+    public GameObject jumpPadPrefab;
+    public GameObject objectivePrefab;
+
+    [Header("Outside Background")]
+    public GameObject[] hillPrefabs;
+    public GameObject[] mountainPrefabs;
+    public GameObject[] cloudPrefabs;
+
     [Tooltip("Show the loading screen while the map is built.")]
     public bool showLoadingScreen = true;
 
@@ -55,7 +85,7 @@ public class MapManager : MonoBehaviour
     void Awake()
     {
         SharedBaseMaterial = baseMaterial;
-        if (!buildOnAwake || BattleUI.IsActive) return;
+        if (!buildOnAwake || BattleUI.IsActive || FindAnyObjectByType<BattleUI>() != null) return;
 
         if (Application.isPlaying)
         {
@@ -109,6 +139,17 @@ public class MapManager : MonoBehaviour
 
         var spawner = FindAnyObjectByType<PlayerSpawner>();
         if (spawner != null) spawner.ClearPlayers();
+
+        foreach (Bullet b in FindObjectsByType<Bullet>())
+            if (b != null) Destroy(b.gameObject);
+
+        foreach (AreaSuperBarrage s in FindObjectsByType<AreaSuperBarrage>())
+            if (s != null) Destroy(s.gameObject);
+
+        foreach (CoinPickup c in FindObjectsByType<CoinPickup>())
+            if (c != null) Destroy(c.gameObject);
+
+        MapBuilder.DestroyOld();
     }
 
     static void RunSync(IEnumerator steps)
@@ -180,7 +221,34 @@ public class MapManager : MonoBehaviour
         yield return null;
 
         SharedBaseMaterial = baseMaterial;
-        MapBuilder.Build(grid, baseMaterial, setupCamera, grassFadeMaterial, config.playerHeight + MapBuilder.GrassHeightMargin, floorTexture);
+        var perimeter = new MapBuilder.PerimeterPrefabs
+        {
+            barrier = barrierPrefab,
+            barrierColumn = barrierColumnPrefab,
+            barrierHalf = barrierHalfPrefab,
+            barrierColumnHalf = barrierColumnHalfPrefab,
+            barrierCorner = barrierCornerPrefab
+        };
+        var decor = new MapBuilder.DecorPrefabs
+        {
+            barrel = barrelPrefab,
+            boxSmall = boxSmallPrefab,
+            boxStacked = boxStackedPrefab,
+            cratesStacked = cratesStackedPrefab,
+            lootCrate = lootCratePrefab,
+            coin = coinPrefab,
+            lootCrateHp = lootCrateHp,
+            waterDecor = waterDecorPrefabs,
+            steel = steelPrefabs,
+            walls = wallPrefabs,
+            flowerDecor = flowerDecorPrefabs,
+            jumpPad = jumpPadPrefab,
+            objective = objectivePrefab,
+            hills = hillPrefabs,
+            mountains = mountainPrefabs,
+            clouds = cloudPrefabs
+        };
+        MapBuilder.Build(grid, baseMaterial, setupCamera, grassFadeMaterial, config.playerHeight + MapBuilder.GrassHeightMargin, floorTexture, grassPrefab, perimeter, decor);
 
         Report(0.65f, "Preparing navigation");
         yield return null;

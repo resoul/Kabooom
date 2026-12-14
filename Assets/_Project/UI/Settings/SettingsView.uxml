@@ -1,94 +1,124 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="root" class="settings">
-        <ui:VisualElement name="main-view" class="settings__main">
-            <ui:VisualElement class="settings__header">
-                <ui:Button name="close-btn" text="BACK" class="settings__close" />
-                <ui:Label text="SETTINGS" class="settings__title" />
-                <ui:VisualElement class="settings__spacer" />
+        <ui:VisualElement class="settings__header">
+            <ui:Button name="close-btn" text="←  SETTINGS" class="settings__back" />
+        </ui:VisualElement>
+
+        <ui:VisualElement class="settings__divider" />
+
+        <ui:VisualElement class="settings__body">
+            <ui:VisualElement class="settings__sidebar">
+                <ui:Button name="tab-audio" text="Audio" class="tab-btn tab-btn--active" />
+                <ui:Button name="tab-controls" text="Controls" class="tab-btn" />
+                <ui:Button name="tab-gameplay" text="Gameplay" class="tab-btn" />
+                <ui:Button name="tab-graphics" text="Graphics" class="tab-btn" />
             </ui:VisualElement>
 
-            <ui:VisualElement class="settings__columns">
-                <ui:VisualElement class="settings__card">
-                    <ui:Label text="AUDIO &amp; TOUCH" class="settings__section" />
+            <ui:VisualElement class="settings__content">
+                <ui:VisualElement name="panel-audio" class="settings__panel">
+                    <ui:Label text="AUDIO" class="settings__section" />
+
+                    <ui:VisualElement class="settings__slider-block">
+                        <ui:VisualElement class="settings__slider-head">
+                            <ui:Label text="Master volume" class="settings__label" />
+                            <ui:Label name="master-val" text="100%" class="settings__val" />
+                        </ui:VisualElement>
+                        <ui:Slider name="master-slider" low-value="0" high-value="1" value="1" class="settings__slider" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="settings__slider-block">
+                        <ui:VisualElement class="settings__slider-head">
+                            <ui:Label text="Music volume" class="settings__label" />
+                            <ui:Label name="music-val" text="55%" class="settings__val" />
+                        </ui:VisualElement>
+                        <ui:Slider name="music-slider" low-value="0" high-value="1" value="0.55" class="settings__slider" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="settings__panel-sep" />
 
                     <ui:VisualElement class="settings__row">
-                        <ui:Label text="LOBBY MUSIC" class="settings__label" />
+                        <ui:Label text="Lobby music" class="settings__label" />
                         <ui:Toggle name="music-toggle" value="true" class="settings__toggle" />
                     </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:VisualElement class="settings__label-group">
-                            <ui:Label text="MUSIC VOLUME" class="settings__label" />
-                            <ui:Label name="music-vol-label" text="55%" class="settings__value" />
-                        </ui:VisualElement>
-                        <ui:Slider name="music-slider" low-value="0" high-value="100" value="55" class="settings__slider" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:VisualElement class="settings__label-group">
-                            <ui:Label text="MASTER VOLUME" class="settings__label" />
-                            <ui:Label name="master-vol-label" text="100%" class="settings__value" />
-                        </ui:VisualElement>
-                        <ui:Slider name="master-slider" low-value="0" high-value="100" value="100" class="settings__slider" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:Label text="ALWAYS BOTTOM-TO-TOP (3v3)" class="settings__label" />
-                        <ui:Toggle name="flip-toggle" value="false" class="settings__toggle" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:VisualElement class="settings__label-group">
-                            <ui:Label text="TOUCH STICK SCALE" class="settings__label" />
-                            <ui:Label name="scale-vol-label" text="100%" class="settings__value" />
-                        </ui:VisualElement>
-                        <ui:Slider name="scale-slider" low-value="70" high-value="140" value="100" class="settings__slider" />
-                    </ui:VisualElement>
-
-                    <ui:Button name="edit-layout-btn" text="EDIT TOUCH LAYOUT" class="settings__action-btn" />
                 </ui:VisualElement>
 
-                <ui:VisualElement class="settings__card">
+                <ui:VisualElement name="panel-controls" class="settings__panel">
                     <ui:Label text="KEYBOARD CONTROLS" class="settings__section" />
 
+                    <ui:VisualElement class="settings__binds-grid">
+                        <ui:VisualElement class="bind-row">
+                            <ui:Label text="Move Up" class="settings__label" />
+                            <ui:Button name="bind-up" text="W" class="bind-btn" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bind-row">
+                            <ui:Label text="Move Down" class="settings__label" />
+                            <ui:Button name="bind-down" text="S" class="bind-btn" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bind-row">
+                            <ui:Label text="Move Left" class="settings__label" />
+                            <ui:Button name="bind-left" text="A" class="bind-btn" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bind-row">
+                            <ui:Label text="Move Right" class="settings__label" />
+                            <ui:Button name="bind-right" text="D" class="bind-btn" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bind-row">
+                            <ui:Label text="Quick Fire" class="settings__label" />
+                            <ui:Button name="bind-fire" text="Space" class="bind-btn" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bind-row">
+                            <ui:Label text="Super" class="settings__label" />
+                            <ui:Button name="bind-super" text="Q" class="bind-btn" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="settings__panel-sep" />
+                    <ui:Label text="TOUCH CONTROLS" class="settings__section" />
+
+                    <ui:VisualElement class="settings__slider-block">
+                        <ui:VisualElement class="settings__slider-head">
+                            <ui:Label text="Touch stick scale" class="settings__label" />
+                            <ui:Label name="stick-scale-val" text="100%" class="settings__val" />
+                        </ui:VisualElement>
+                        <ui:Slider name="stick-scale-slider" low-value="0.7" high-value="1.4" value="1" class="settings__slider" />
+                    </ui:VisualElement>
+
+                    <ui:Button name="edit-layout-btn" text="EDIT TOUCH LAYOUT" class="settings__action" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="panel-gameplay" class="settings__panel">
+                    <ui:Label text="GAMEPLAY" class="settings__section" />
+
                     <ui:VisualElement class="settings__row">
-                        <ui:Label text="MOVE UP" class="settings__label" />
-                        <ui:Button name="bind-up" text="W" class="bind-btn" />
+                        <ui:Label text="Always Bottom-to-Top (3v3)" class="settings__label" />
+                        <ui:Toggle name="autoflip-toggle" value="false" class="settings__toggle" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="settings__panel-sep" />
+                    <ui:Button name="reset-layout-btn" text="RESET TOUCH LAYOUT" class="settings__secondary-btn" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="panel-graphics" class="settings__panel">
+                    <ui:Label text="GRAPHICS" class="settings__section" />
+
+                    <ui:VisualElement class="settings__row">
+                        <ui:Label text="Target 60 FPS" class="settings__label" />
+                        <ui:Toggle name="fps-toggle" value="true" class="settings__toggle" />
                     </ui:VisualElement>
 
                     <ui:VisualElement class="settings__row">
-                        <ui:Label text="MOVE DOWN" class="settings__label" />
-                        <ui:Button name="bind-down" text="S" class="bind-btn" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:Label text="MOVE LEFT" class="settings__label" />
-                        <ui:Button name="bind-left" text="A" class="bind-btn" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:Label text="MOVE RIGHT" class="settings__label" />
-                        <ui:Button name="bind-right" text="D" class="bind-btn" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row">
-                        <ui:Label text="QUICK FIRE" class="settings__label" />
-                        <ui:Button name="bind-fire" text="Space" class="bind-btn" />
-                    </ui:VisualElement>
-
-                    <ui:VisualElement class="settings__row settings__row--last">
-                        <ui:Label text="SUPER" class="settings__label" />
-                        <ui:Button name="bind-super" text="Q" class="bind-btn" />
+                        <ui:Label text="Realtime shadows" class="settings__label" />
+                        <ui:Toggle name="shadows-toggle" value="true" class="settings__toggle" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="layout-editor" class="layout-editor">
-            <ui:VisualElement class="layout-editor__bar">
+            <ui:VisualElement class="layout-editor__top">
                 <ui:Label text="DRAG JOYSTICKS TO POSITION" class="layout-editor__hint" />
                 <ui:VisualElement class="layout-editor__actions">
-                    <ui:Button name="layout-reset-btn" text="RESET" class="settings__close layout-editor__btn" />
+                    <ui:Button name="layout-reset-btn" text="RESET" class="settings__close settings__close--spaced" />
                     <ui:Button name="layout-done-btn" text="DONE" class="layout-editor__done" />
                 </ui:VisualElement>
             </ui:VisualElement>

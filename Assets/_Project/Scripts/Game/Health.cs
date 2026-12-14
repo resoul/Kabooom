@@ -139,6 +139,13 @@ public class Health : MonoBehaviour
         UpdateBar();
     }
 
+    public void Heal(int amount)
+    {
+        if (IsDead || amount <= 0) return;
+        currentHp = Mathf.Min(maxHp, currentHp + amount);
+        UpdateBar();
+    }
+
     IEnumerator DieRoutine()
     {
         _anim = GetComponentInChildren<Animator>();

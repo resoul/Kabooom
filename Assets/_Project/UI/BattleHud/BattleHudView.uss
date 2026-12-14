@@ -15,7 +15,42 @@
 }
 
 .hud__spacer {
-    width: 160px;
+    width: 190px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.coin-pill {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(18, 20, 28, 0.78);
+    border-width: 1px;
+    border-color: rgba(250, 204, 82, 0.4);
+    border-radius: 10px;
+    padding: 8px 14px;
+}
+
+.coin-pill__dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    background-color: rgb(250, 204, 82);
+    border-width: 2px;
+    border-color: rgb(255, 240, 170);
+    margin-right: 8px;
+}
+
+.coin-pill__count {
+    font-size: 20px;
+    color: rgb(255, 224, 122);
+    -unity-font-style: bold;
+}
+
+.coin-pill__bonus {
+    font-size: 13px;
+    color: rgb(118, 242, 134);
+    -unity-font-style: bold;
+    margin-left: 8px;
 }
 
 .hud__top-right {

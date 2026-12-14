@@ -9,7 +9,7 @@ public class CameraFollow : MonoBehaviour
 
     [Header("View")]
     [Range(30f, 85f)] public float pitch = 55f;
-    public float distance = 11f;
+    public float distance = 13f;
     public float spectatorDistanceBonus = 4.5f;
     public bool autoFlipYaw;
     public float fieldOfView = 40f;
@@ -67,11 +67,12 @@ public class CameraFollow : MonoBehaviour
     {
         if (target == null && autoFindTarget)
         {
+            if (MapManager.Loading) searchTimer = 0f;
             searchTimer -= Time.unscaledDeltaTime;
             if (searchTimer <= 0f)
             {
                 target = FindTarget();
-                searchTimer = 0.5f;
+                searchTimer = MapManager.Loading ? 0f : 0.25f;
             }
         }
 

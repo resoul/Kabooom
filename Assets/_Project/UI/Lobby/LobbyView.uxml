@@ -1,43 +1,46 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="root" class="lobby">
-        <ui:VisualElement class="lobby__header">
-            <ui:VisualElement class="lobby__brand">
-                <ui:Label text="KABOOOM" class="lobby__logo" />
-                <ui:Label text="WITH BOOMERS" class="lobby__subtitle" />
-            </ui:VisualElement>
-            <ui:VisualElement class="lobby__header-actions">
-                <ui:Button name="settings-btn" text="SETTINGS" class="btn btn--secondary btn--spaced" />
-                <ui:Button name="heroes-btn" text="HEROES (6)" class="btn btn--secondary" />
-            </ui:VisualElement>
-        </ui:VisualElement>
+        <ui:VisualElement name="stage-bg" class="lobby__stage-bg" />
 
-        <ui:VisualElement class="lobby__center">
-            <ui:VisualElement class="hero-stage">
-                <ui:VisualElement name="hero-avatar" class="hero-stage__avatar">
-                    <ui:VisualElement name="hero-capsule" class="hero-stage__capsule" />
+        <ui:VisualElement name="lobby-ui" class="lobby__ui">
+            <ui:VisualElement class="lobby__header">
+                <ui:VisualElement class="lobby__brand">
+                    <ui:Label text="KABOOOM!" class="lobby__logo" />
+                    <ui:Label text="WITH BOOMERS" class="lobby__subtitle" />
                 </ui:VisualElement>
-                <ui:VisualElement class="hero-stage__info">
-                    <ui:Label name="hero-role" text="FIGHTER" class="tag" />
-                    <ui:Label name="hero-name" text="BLAZE" class="hero-stage__name" />
-                    <ui:Label name="hero-desc" text="Balanced all-rounder with steady medium-range shots." class="hero-stage__desc" />
+                <ui:VisualElement class="lobby__header-actions">
+                    <ui:Button name="rating-btn" text="RATING" class="btn btn--secondary btn--spaced" />
+                    <ui:Button name="heroes-btn" text="HEROES (7)" class="btn btn--secondary btn--spaced" />
+                    <ui:Button name="settings-btn" text="SETTINGS" class="btn btn--secondary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="lobby-center" class="lobby__center">
+                <ui:VisualElement class="hero-stage">
+                    <ui:Label name="hero-role" text="MELEE · TANK" class="tag" />
+                    <ui:Label name="hero-name" text="KNIGHT" class="hero-stage__name" />
+                    <ui:Label name="hero-desc" text="Armored frontline defender with powerful sword attacks." class="hero-stage__desc" />
                     <ui:Button name="change-hero-btn" text="CHANGE HERO" class="btn btn--ghost" />
                 </ui:VisualElement>
+                <ui:Label text="DRAG TO ROTATE" class="lobby__drag-hint" />
             </ui:VisualElement>
-        </ui:VisualElement>
 
-        <ui:VisualElement class="lobby__footer">
-            <ui:Button name="map-btn" class="map-pill">
-                <ui:VisualElement class="map-pill__content">
-                    <ui:Label name="mode-badge" text="3v3" class="map-pill__mode" />
-                    <ui:VisualElement class="map-pill__texts">
-                        <ui:Label name="map-name" text="Gen3v3" class="map-pill__name" />
-                        <ui:Label name="map-meta" text="Team Match • 6 Players" class="map-pill__meta" />
+            <ui:VisualElement class="lobby__footer">
+                <ui:Button name="map-btn" class="map-pill">
+                    <ui:VisualElement class="map-pill__content">
+                        <ui:VisualElement class="map-pill__thumb">
+                            <ui:Label name="mode-badge" text="3v3" class="map-pill__mode" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="map-pill__texts">
+                            <ui:Label name="map-name" text="Gen3v3" class="map-pill__name" />
+                            <ui:Label name="map-meta" text="Team Match • 6 Players" class="map-pill__meta" />
+                        </ui:VisualElement>
+                        <ui:Label text="CHANGE" class="map-pill__action" />
                     </ui:VisualElement>
-                    <ui:Label text="CHANGE" class="map-pill__action" />
-                </ui:VisualElement>
-            </ui:Button>
+                </ui:Button>
 
-            <ui:Button name="play-btn" text="PLAY" class="btn btn--play" />
+                <ui:Button name="play-btn" text="PLAY" class="btn btn--play" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

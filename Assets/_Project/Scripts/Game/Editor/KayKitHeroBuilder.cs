@@ -294,6 +294,7 @@ public static class KayKitHeroBuilder
         controller.AddParameter("HeroStyle", AnimatorControllerParameterType.Int);
         controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
         controller.AddParameter("SuperAttack", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("PickUp", AnimatorControllerParameterType.Trigger);
         controller.AddParameter("IsAimingSuper", AnimatorControllerParameterType.Bool);
         controller.AddParameter("isDead", AnimatorControllerParameterType.Bool);
         controller.AddParameter("isMoving", AnimatorControllerParameterType.Bool);
@@ -309,6 +310,7 @@ public static class KayKitHeroBuilder
         AnimationClip mageSup = FindClip(clips, "Ranged_Magic_Summon", "Spellcast_Summon") ?? mageAtk;
         AnimationClip mageAim = mageAtk;
         AnimationClip deathClip = FindClip(clips, "Death_A", "Death");
+        AnimationClip pickupClip = FindClip(clips, "PickUp", "Interact");
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
         AnimatorState idle = sm.AddState("Idle");
@@ -341,6 +343,23 @@ public static class KayKitHeroBuilder
 
         AddAimState(sm, idle, walk, "Aim_Bow", bowAim, 1);
         AddAimState(sm, idle, walk, "Aim_Mage", mageAim, 2);
+
+        if (pickupClip != null)
+        {
+            AnimatorState pickupState = sm.AddState("PickUp");
+            pickupState.motion = pickupClip;
+
+            AnimatorStateTransition toPickup = sm.AddAnyStateTransition(pickupState);
+            toPickup.AddCondition(AnimatorConditionMode.If, 0f, "PickUp");
+            toPickup.AddCondition(AnimatorConditionMode.IfNot, 0f, "isDead");
+            toPickup.hasExitTime = false;
+            toPickup.duration = 0.05f;
+
+            AnimatorStateTransition pickupToIdle = pickupState.AddTransition(idle);
+            pickupToIdle.hasExitTime = true;
+            pickupToIdle.exitTime = 0.85f;
+            pickupToIdle.duration = 0.1f;
+        }
 
         AnimatorStateTransition anyToDeath = sm.AddAnyStateTransition(death);
         anyToDeath.AddCondition(AnimatorConditionMode.If, 0f, "isDead");

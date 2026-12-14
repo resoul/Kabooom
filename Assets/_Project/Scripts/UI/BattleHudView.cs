@@ -122,6 +122,8 @@ public class BattleHudView
     readonly VisualElement heroDot;
     readonly Label heroName;
     readonly Label heroHp;
+    readonly Label coinCount;
+    readonly Label coinBonus;
     readonly Button superBtn;
     readonly Label superTimer;
     readonly VisualElement superFill;
@@ -157,6 +159,8 @@ public class BattleHudView
         heroDot = container.Q<VisualElement>("hero-dot");
         heroName = container.Q<Label>("hero-name");
         heroHp = container.Q<Label>("hero-hp");
+        coinCount = container.Q<Label>("coin-count");
+        coinBonus = container.Q<Label>("coin-bonus");
         superBtn = container.Q<Button>("super-btn");
         superTimer = container.Q<Label>("super-timer");
         superFill = container.Q<VisualElement>("super-fill");
@@ -196,7 +200,21 @@ public class BattleHudView
 
         SetTouchControlsVisible(false);
         SetSpectating(false, null);
+        SetCoins(0);
         SetVisible(false);
+    }
+
+    public void SetCoins(int count)
+    {
+        if (coinCount != null)
+            coinCount.text = Mathf.Max(0, count).ToString();
+    }
+
+    public void ShowCoinBonus(int healAmount)
+    {
+        if (coinBonus == null) return;
+        coinBonus.text = "+" + healAmount + " HP";
+        coinBonus.schedule.Execute(() => coinBonus.text = "").ExecuteLater(1400);
     }
 
     public void SetVisible(bool visible)
