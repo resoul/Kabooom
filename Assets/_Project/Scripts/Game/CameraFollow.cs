@@ -34,6 +34,8 @@ public class CameraFollow : MonoBehaviour
     bool warned;
     float activeDistance;
     float distanceVelocity;
+    float yaw;
+    bool yawLocked;
 
     public bool Spectating { get; private set; }
 
@@ -50,6 +52,8 @@ public class CameraFollow : MonoBehaviour
         target = null;
         lastTarget = null;
         hasFocus = false;
+        yawLocked = false;
+        yaw = 0f;
     }
 
     void Awake()
@@ -76,6 +80,11 @@ public class CameraFollow : MonoBehaviour
 
             if (target != null)
             {
+                if (!Spectating && !yawLocked)
+                {
+                    yaw = target.position.z > 0.5f ? 180f : 0f;
+                    yawLocked = true;
+                }
                 noTargetTime = 0f;
                 warned = false;
                 Debug.Log("CameraFollow: following " + target.name);
@@ -129,7 +138,7 @@ public class CameraFollow : MonoBehaviour
 
     void Apply(float currentDistance)
     {
-        Quaternion rotation = Quaternion.Euler(pitch, 0f, 0f);
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
         cam.orthographic = false;
         cam.fieldOfView = fieldOfView;
         transform.rotation = rotation;

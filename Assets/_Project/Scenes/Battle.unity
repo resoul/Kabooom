@@ -375,6 +375,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d2a91882f8b4e45bcb6a5c2df370de3f, type: 2}
   - {fileID: 11400000, guid: 368add111f40a46daa3b557f8dd80149, type: 2}
   - {fileID: 11400000, guid: fed576f035d8b43e690f9a4b83c17be9, type: 2}
+  - {fileID: 11400000, guid: 237de1341bb2f4947a207cb4e0596561, type: 2}
   maps:
   - map: {fileID: 11400000, guid: 68231d62681804fd9a07086af68d44d5, type: 2}
     mode: {fileID: 11400000, guid: 05e7eda386847498e991d79aa0342703, type: 2}

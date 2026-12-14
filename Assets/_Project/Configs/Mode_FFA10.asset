@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Mode_FFA10
   m_EditorClassIdentifier: Assembly-CSharp::GameModeConfig
   modeType: 1
-  map: {fileID: 11400000, guid: 922aad2047fc1408ba40de625746e2e4, type: 2}
+  map: {fileID: 11400000, guid: 0409be4738a194741a586ae387e40451, type: 2}
   teamCount: 2
   playersPerTeam: 3
   matchDuration: 180
@@ -21,7 +21,7 @@ MonoBehaviour:
   countdownSeconds: 3
   freeForAllPlayers: 10
   humanIndex: 0
-  humanHero: {fileID: 11400000, guid: 5c43059dafb2d41fd9462f72181579f3, type: 2}
+  humanHero: {fileID: 11400000, guid: 368add111f40a46daa3b557f8dd80149, type: 2}
   heroes:
   - {fileID: 11400000, guid: 5c43059dafb2d41fd9462f72181579f3, type: 2}
   - {fileID: 11400000, guid: 1701af03e6bb949b7a072a62e24a0ff1, type: 2}
@@ -29,6 +29,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d2a91882f8b4e45bcb6a5c2df370de3f, type: 2}
   - {fileID: 11400000, guid: 368add111f40a46daa3b557f8dd80149, type: 2}
   - {fileID: 11400000, guid: fed576f035d8b43e690f9a4b83c17be9, type: 2}
+  - {fileID: 11400000, guid: 237de1341bb2f4947a207cb4e0596561, type: 2}
   playerPrefab: {fileID: 0}
   playerHeight: 0.85
   playerRadius: 0.3

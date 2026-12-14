@@ -17,7 +17,8 @@ MonoBehaviour:
   combatType: 1
   description: Stealthy ambush shooter built for grass lanes and mid-range duels.
   accentColor: {r: 0.22, g: 0.56, b: 0.36, a: 1}
-  visualPrefab: {fileID: 0}
+  visualPrefab: {fileID: 8197649906382473673, guid: b15fd6c1e2dc641c98d0e27f3b9f1417, type: 3}
+  portrait: {fileID: 2800000, guid: 66c4150290a854f91abfa030247bed1a, type: 3}
   maxHp: 3100
   walkSpeed: 2.15
   playerHeight: 0.82

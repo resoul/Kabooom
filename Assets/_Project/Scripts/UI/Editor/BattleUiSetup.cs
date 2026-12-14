@@ -96,7 +96,8 @@ public static class BattleUiSetup
             "Hero_Rogue",
             "Hero_RogueHooded",
             "Hero_Mage",
-            "Hero_Ranger"
+            "Hero_Ranger",
+            "Hero_SkeletonMage"
         };
 
         var list = new List<HeroDefinition>();

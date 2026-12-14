@@ -10,6 +10,7 @@ public static class UiModels
         public string description;
         public string weaponSummary;
         public Color color;
+        public Texture2D portrait;
         public int health;
         public float walkSpeed;
         public int damage;
@@ -36,6 +37,7 @@ public static class UiModels
                 description = hero.description,
                 weaponSummary = combat + " \u2022 " + hero.fireCooldown.ToString("0.00") + "s cooldown",
                 color = hero.accentColor,
+                portrait = hero.portrait,
                 health = hero.maxHp,
                 walkSpeed = hero.walkSpeed,
                 damage = hero.damage,

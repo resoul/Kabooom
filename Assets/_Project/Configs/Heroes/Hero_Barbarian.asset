@@ -17,7 +17,8 @@ MonoBehaviour:
   combatType: 0
   description: Heavy two-handed axe fighter who punishes anyone getting close.
   accentColor: {r: 0.84, g: 0.42, b: 0.3, a: 1}
-  visualPrefab: {fileID: 0}
+  visualPrefab: {fileID: 8755192104262113924, guid: cd53f8e473bfa406f8599de9f1581fd0, type: 3}
+  portrait: {fileID: 2800000, guid: 70bd1160981dd41c5addf7dbe955bebf, type: 3}
   maxHp: 4600
   walkSpeed: 1.75
   playerHeight: 1.05

@@ -95,6 +95,12 @@
     margin-bottom: 14px;
 }
 
+.hero-card__portrait {
+    width: 104px;
+    height: 104px;
+    margin-bottom: 8px;
+}
+
 .hero-card__name {
     font-size: 20px;
     letter-spacing: 2px;

@@ -17,7 +17,8 @@ MonoBehaviour:
   combatType: 0
   description: Armored frontline defender with high health and wide sword sweeps.
   accentColor: {r: 0.55, g: 0.62, b: 0.72, a: 1}
-  visualPrefab: {fileID: 0}
+  visualPrefab: {fileID: 274629864394440890, guid: ed0dd45ca198845fbb9a864c43a12b6b, type: 3}
+  portrait: {fileID: 2800000, guid: 20f69be21d21d424f8ec4aac0e6dc102, type: 3}
   maxHp: 5200
   walkSpeed: 1.65
   playerHeight: 0.95

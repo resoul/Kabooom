@@ -10,12 +10,32 @@ Assets/
     Configs/
       Mode_3v3.asset
       Mode_FFA10.asset
+      Heroes/
+        Hero_Knight.asset
+        Hero_Barbarian.asset
+        Hero_Rogue.asset
+        Hero_RogueHooded.asset
+        Hero_Mage.asset
+        Hero_Ranger.asset
+        Hero_SkeletonMage.asset
+    Animations/
+      HeroAnimator.controller
+    Prefabs/
+      Heroes/
+        Knight.prefab
+        Barbarian.prefab
+        Rogue.prefab
+        Rogue_Hooded.prefab
+        Mage.prefab
+        Ranger.prefab
+        Skeleton_Mage.prefab
     Scenes/
       Battle.unity
-      UIDev.unity
     Scripts/
       Game/
         GameModeConfig.cs
+        HeroDefinition.cs
+        GameSession.cs
         PlayerSpawner.cs
         PlayerIdentity.cs
         SpawnPoint.cs
@@ -31,6 +51,9 @@ Assets/
         LoadingScreen.cs
         PlayerController.cs
         PlayerInput.cs
+        Editor/
+          HeroEditorTools.cs
+          KayKitHeroBuilder.cs
       Map/
         MapGrid.cs
         MapGenerator.cs
@@ -44,16 +67,27 @@ Assets/
         Editor/
           MapEditorTools.cs
       UI/
+        BattleUI.cs
+        UiModels.cs
+        LobbyView.cs
+        HeroSelectView.cs
+        MapSelectView.cs
+        BattleHudView.cs
+        MatchResultView.cs
         LoadingView.cs
-        UIDevController.cs
+        HeroPreviewStage.cs
         Editor/
-          UIDevSceneCreator.cs
+          BattleUiSetup.cs
     UI/
       PanelSettings.asset
       UnityDefaultRuntimeTheme.tss
+      Portraits/
+      Lobby/
+      HeroSelect/
+      MapSelect/
+      BattleHud/
+      MatchResult/
       Loading/
-        LoadingView.uxml
-        LoadingView.uss
   Maps/
     Boomer3v3_Layout.asset
     Gen3v3.asset
@@ -62,7 +96,7 @@ Assets/
     FFA_Symmetric.asset
 ```
 
-Editor scripts (`MapEditorTools.cs`, `UIDevSceneCreator.cs`) must stay inside folders named `Editor`, otherwise player builds fail.
+Editor scripts (`MapEditorTools.cs`, `HeroEditorTools.cs`, `KayKitHeroBuilder.cs`, `BattleUiSetup.cs`) must stay inside folders named `Editor`, otherwise player builds fail.
 
 ## How it works
 
@@ -173,13 +207,16 @@ Collider objects under `BoomMap/Colliders` have a `TileZone` component with the 
 - `MapNavMesh.Ready` tells bots the NavMesh exists. `MapNavMesh.TryRandomPoint` returns a random walkable point.
 - The NavMesh is rebuilt on every map rebuild and removed when `MapManager` is destroyed.
 
-## Fighters, humans and bots
+## Fighters, heroes, humans and bots
 
-`PlayerSpawner` builds every fighter the same way, then decides the role:
+`HeroDefinition` (ScriptableObject) defines a hero's role, `CombatType` (`Melee` or `Ranged`), `maxHp`, `walkSpeed`, capsule dimensions, `damage`, `range`, `fireCooldown`, `bulletSpeed`, `staminaSlots`, `staminaRegenSeconds`, `superCooldown`, optional `visualPrefab` and `portrait`. Use `Tools -> Boomer -> Create Default Heroes` to generate the 7 default heroes (`Knight`, `Barbarian`, `Rogue`, `Rogue Hooded`, `Mage`, `Ranger`, `Skeleton Mage`) in `Assets/_Project/Configs/Heroes`, and `Tools -> Boomer -> Build KayKit Heroes` to build their prefabs, `HeroAnimator.controller` and Idle PNG portraits from `Assets/KayKit`.
 
-1. Create the fighter (`GameModeConfig.playerPrefab`, or a default capsule on an empty root with its pivot at the feet).
-2. Make sure it has `CharacterController`, `PlayerIdentity` and `Health`.
-3. If the spawn index equals `GameModeConfig.humanIndex`: tag `Player`, add `PlayerController`, remove any bot components. `PlayerSpawner.Human` points to it.
+`PlayerSpawner` builds every fighter from its assigned `HeroDefinition` (selected hero for the human, random from `GameModeConfig.heroes` for bots):
+
+1. Create the fighter (`hero.visualPrefab`, `GameModeConfig.playerPrefab`, or a default capsule on an empty root with its pivot at the feet), facing across the arena toward the center.
+2. In `TeamMatch`, the human player is randomly assigned to team 0 or team 1 on each match start.
+2. Make sure it has `CharacterController`, `PlayerIdentity` (with `hero`), `Health` (with HP number, foot ring, and human-only stamina bars) and `Shooter`.
+3. If the spawn index equals `GameModeConfig.humanIndex`: tag `Player`, add `PlayerController` and `PlayerShooting`, remove any bot components. `PlayerSpawner.Human` points to it.
 4. Otherwise: add `BotBrain` (it brings a `NavMeshAgent`), remove `PlayerController`, tag stays `Untagged`.
 
 Spawn index order: team 0 players first, then team 1. In free for all it is the spawn slot order. `humanIndex = -1` makes everyone a bot.
@@ -197,14 +234,16 @@ Spawn index order: team 0 players first, then team 1. In free for all it is the 
 - Map size is taken from `MapManager.CurrentGrid`, `fallbackMapHalfSize` is used only before a map exists.
 - With no human (`humanIndex = -1`) the camera shows the whole map (`overviewWithoutTarget`).
 - `MapBuilder` only sets the background color and makes sure `CameraFollow` exists, it never moves the camera itself.
+- `CameraFollow` automatically sets camera yaw to `180°` when the human spawns on the upper half (`z > 0.5`), so your team always plays bottom-to-top (`PlayerController` moves relative to the camera).
+- In Free For All mode, `CameraFollow` supports spectator mode (`SetSpectateTarget`, `ClearSpectate`) with a smooth zoom-out (`spectatorDistanceBonus`), following the player's killer (and chaining to subsequent killers) until the match finishes.
 
 ## Combat
 
-- `Shooter` is the shared weapon (damage, cooldown, bullet speed, range, muzzle height). `PlayerSpawner` adds it to every fighter and sets the bullet color to the team color.
-- `Bullet` is created from code, no prefab. Every frame it sphere-casts along its path. It ignores triggers (grass, jump pads), water, the shooter and teammates. It is stopped by walls, crates and map bounds, and it damages the first living enemy it meets.
+- `Shooter` handles both `Ranged` (`Bullet`) and `Melee` (115° forward arc with obstacle checks and slash visual) attacks, attack stamina (`staminaSlots`, `staminaRegenSeconds`), and the Super ability (`superCooldown`, accelerated by `+1.5s` per enemy hit).
+- `Bullet` is created from code, no prefab. Every frame it sphere-casts along its path. It ignores triggers (grass, jump pads), water, the shooter and teammates. It is stopped by walls, crates and map bounds, damages the first living enemy it meets, and notifies `Shooter.NotifyEnemyHit()`.
 - There is no friendly fire: a bullet passes through teammates.
-- `PlayerShooting` (human): hold the left mouse button to shoot toward the cursor, hold Space to shoot the nearest enemy that is in the line of fire.
-- `BotBrain` shoots when the target is in range and `Shooter.HasLineOfFire` says nothing solid is in the way. `aimErrorDegrees` makes bots miss a little.
+- `PlayerShooting` (human): hold LMB to show a ground aim indicator (beam clipped by walls for ranged, sector for melee; RMB cancels) and release to fire; quick-tap LMB or press `Space` for Quick-Fire (auto-aims nearest visible enemy in range, or fires forward); press `Q` (or click the HUD Super button) to use Super.
+- `BotBrain` attacks when the target is in range and `Shooter.HasLineOfFire` says nothing solid is in the way, using Super when ready. `aimErrorDegrees` makes bots miss a little.
 - `BotBrain` does not stand still in a fight: inside `stopDistance` it strafes sideways (flipping direction at random or when blocked) and keeps its distance, and it sidesteps incoming enemy bullets. `dodgeChance` is the share of bullets a bot reacts to, lower it for easier bots.
 - `PlayerSpawner` sets `Health.respawnOnDeath` to true only in team matches. In free for all a dead fighter is destroyed.
 
@@ -219,10 +258,13 @@ Grass is decided from the map grid, not from physics triggers. `MapQuery` conver
 - Grass is drawn at `playerHeight + MapBuilder.GrassHeightMargin` so fighters standing in it still show above it.
 - `GrassFader` fades grass chunks around visible fighters (`fadeRadius`, `fadeFalloff`, `fadedAlpha`, `fadeSpeed`) using `MapManager.grassFadeMaterial` (or a generated transparent material).
 
-## Loading screen and UI
+## UI & Battle flow
 
-- `LoadingScreen` is an IMGUI overlay driven by `MapManager` during `LoadRoutine` (controlled by `showLoadingScreen` and `minLoadingTime`), showing progress and gameplay tips while blocking countdown input (`LoadingScreen.Blocking`).
-- `Assets/_Project/UI/Loading/` contains a UI Toolkit version (`LoadingView.uxml`, `LoadingView.uss`, `LoadingView.cs`) for testing in `Assets/_Project/Scenes/UIDev.unity` via `UIDevController`. Use `Tools -> UI -> Create UI Dev Scene` to recreate the UI dev scene and `PanelSettings.asset`.
+- `BattleUI` (UI Toolkit) runs the unified flow in `Assets/_Project/Scenes/Battle.unity`: `LobbyView` → `HeroSelectView` → `MapSelectView` → `LoadingView` → `BattleHudView` → `MatchResultView`.
+- Use `Tools -> UI -> Setup Battle UI` to wire `PanelSettings.asset`, all UI Toolkit views, the 7 `HeroDefinition` assets and the 5 `MapDefinition` assets onto `BattleUI`.
+- `HeroPreviewStage` renders a live 3D `Idle` preview of the selected hero in `LobbyView`, while `HeroSelectView` and `BattleHudView` use the generated `portrait` textures.
+- `BattleHudView` shows the scoreboard/timer, countdown/fight banner, hero HP, clickable `SUPER [Q]` button, live Kill Feed (`Health.Killed`), and FFA spectator bar (`SPECTATING` + `LEAVE`).
+- `LoadingScreen` remains as an IMGUI fallback when `BattleUI` is not present in a scene.
 
 ## Gas zone
 
@@ -230,7 +272,7 @@ Grass is decided from the map grid, not from physics triggers. `MapQuery` conver
 
 - Stages: wait `firstDelay`, then shrink for `shrinkTime`, pause `pauseTime`, repeat `stages` times down to `finalHalfSize`. The final center is random.
 - Every `tickInterval` seconds every living fighter outside the zone takes `baseDamage + damagePerStage * (stage - 1)`.
-- The human sees a red pulse and a status line (`showHud`).
+- The human sees a red pulse when outside the zone and a 2-second status notice (`showHud`) whenever a new zone phase begins, positioned below the top scoreboard.
 - Bots outside the zone walk back to its center, roam only inside it and ignore targets outside it.
 - Starting the zone only happens in Play mode.
 
@@ -241,3 +283,11 @@ Grass is decided from the map grid, not from physics triggers. `MapQuery` conver
 - Objective, jump pads and power cubes are only placed on the map, gameplay is not implemented.
 - Materials are created at runtime. If they look pink, assign a URP Lit material to `Map Manager -> Base Material` (and a transparent URP Lit material to `Grass Fade Material`).
 - Layout text supports up to 2 teams and 9 slots per team.
+
+## Code archive
+
+Use the root `Makefile` to package the project:
+
+- `make archive` — creates `kabooom-code-YYYYMMDD-HHMM.zip` with `Assets/_Project/Scripts`, `Assets/_Project/UI`, `Assets/_Project/Configs`, `README.md` and `Makefile`.
+- `make full-archive` — creates `kabooom-full-YYYYMMDD-HHMM.zip` excluding `Library/`, `Temp/`, `Obj/`, `Logs/`, `Build/`, `UserSettings/` and `.git/`.
+- `make clean` — removes generated `kabooom-*.zip` files.

@@ -37,7 +37,11 @@ public static class HeroEditorTools
 
             CreateOrUpdate("Hero_Ranger", "Ranger", "Sniper", CombatType.Ranged,
                 "Long-range archer with high-velocity arrows and steady pacing.",
-                new Color(0.76f, 0.62f, 0.34f), 2400, 1.9f, 0.85f, 0.28f, 980, 14.5f, 0.90f, 24f, 3, 1.6f)
+                new Color(0.76f, 0.62f, 0.34f), 2400, 1.9f, 0.85f, 0.28f, 980, 14.5f, 0.90f, 24f, 3, 1.6f),
+
+            CreateOrUpdate("Hero_SkeletonMage", "Skeleton Mage", "Control", CombatType.Ranged,
+                "Undead necromancer firing dark bolts with fast stamina recovery.",
+                new Color(0.68f, 0.42f, 0.82f), 2300, 1.95f, 0.85f, 0.28f, 820, 11.5f, 0.80f, 17f, 3, 1.4f)
         };
 
         AssignToMode("Mode_3v3.asset", created);
@@ -45,7 +49,7 @@ public static class HeroEditorTools
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("HeroEditorTools: created 6 default heroes in " + HeroesFolder + " and assigned them to mode configs.");
+        Debug.Log("HeroEditorTools: created " + created.Length + " default heroes in " + HeroesFolder + " and assigned them to mode configs.");
     }
 
     static HeroDefinition CreateOrUpdate(string fileName, string heroName, string role, CombatType combatType,

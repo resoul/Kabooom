@@ -20,6 +20,8 @@ public class HeroDefinition : ScriptableObject
     [Header("Visual")]
     [Tooltip("Optional character prefab (e.g. KayKit model). Uses default capsule when empty.")]
     public GameObject visualPrefab;
+    [Tooltip("Optional portrait texture for hero cards and HUD.")]
+    public Texture2D portrait;
 
     [Header("Movement & Health")]
     public int maxHp = 3500;

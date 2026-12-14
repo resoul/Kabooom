@@ -26,6 +26,7 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale <= 0f) return;
         if (_isDead) return;
         if (_health != null && _health.IsDead) return;
 
@@ -38,6 +39,8 @@ public class PlayerController : MonoBehaviour
 
         Vector2 input = isBusy ? Vector2.zero : PlayerInput.GetMove();
         Vector3 dir = new Vector3(input.x, 0f, input.y);
+        if (dir.sqrMagnitude > 0.0001f && Camera.main != null)
+            dir = Quaternion.Euler(0f, Camera.main.transform.eulerAngles.y, 0f) * dir;
 
         if (_cc.isGrounded && _verticalVelocity < 0f)
             _verticalVelocity = -2f;
@@ -55,13 +58,13 @@ public class PlayerController : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
         }
 
-        if (_anim != null)
+        if (_anim != null && _anim.isInitialized && _anim.runtimeAnimatorController != null)
             _anim.SetFloat("Speed", dir.magnitude);
     }
 
     private bool IsPlayingAction()
     {
-        if (_anim == null) return false;
+        if (_anim == null || !_anim.isInitialized || _anim.runtimeAnimatorController == null) return false;
 
         AnimatorStateInfo current = _anim.GetCurrentAnimatorStateInfo(0);
         AnimatorStateInfo next = _anim.GetNextAnimatorStateInfo(0);

@@ -37,13 +37,14 @@ public class PlayerSpawner : MonoBehaviour
 
         if (config.modeType == GameModeType.TeamMatch)
         {
+            int activeHumanIndex = PickHumanIndex();
             int index = 0;
             for (int team = 0; team < config.teamCount; team++)
             {
                 List<SpawnPoint> teamPoints = Collect(points, team, config.playersPerTeam);
                 foreach (SpawnPoint point in teamPoints)
                 {
-                    Spawn(container, point, team, config.teamCount, index);
+                    Spawn(container, point, team, config.teamCount, index, index == activeHumanIndex);
                     index++;
                 }
             }
@@ -52,7 +53,7 @@ public class PlayerSpawner : MonoBehaviour
         {
             List<SpawnPoint> freePoints = Collect(points, SpawnPoint.NoTeam, config.freeForAllPlayers);
             for (int i = 0; i < freePoints.Count; i++)
-                Spawn(container, freePoints[i], i, freePoints.Count, i);
+                Spawn(container, freePoints[i], i, freePoints.Count, i, i == config.humanIndex);
         }
     }
 
@@ -85,17 +86,28 @@ public class PlayerSpawner : MonoBehaviour
         return result;
     }
 
-    void Spawn(Transform parent, SpawnPoint point, int teamId, int totalTeams, int index)
+    int PickHumanIndex()
     {
-        bool human = index == config.humanIndex;
+        if (config.humanIndex < 0 || config.teamCount < 2) return config.humanIndex;
+        int slotInTeam = config.humanIndex % Mathf.Max(1, config.playersPerTeam);
+        int randomTeam = Random.Range(0, config.teamCount);
+        return randomTeam * config.playersPerTeam + slotInTeam;
+    }
+
+    void Spawn(Transform parent, SpawnPoint point, int teamId, int totalTeams, int index, bool human)
+    {
         HeroDefinition hero = PickHero(human);
         float height = hero != null ? hero.playerHeight : config.playerHeight;
         float radius = hero != null ? hero.playerRadius : config.playerRadius;
 
+        Vector3 faceDir = new Vector3(0f, 0f, -point.transform.position.z);
+        if (faceDir.sqrMagnitude < 0.01f) faceDir = Vector3.forward;
+        Quaternion spawnRot = Quaternion.LookRotation(faceDir);
+
         GameObject prefab = hero != null && hero.visualPrefab != null ? hero.visualPrefab : config.playerPrefab;
         GameObject player = prefab != null
-            ? Instantiate(prefab, point.transform.position, point.transform.rotation, parent)
-            : CreateDefaultPlayer(parent, point.transform.position, height, radius);
+            ? Instantiate(prefab, point.transform.position, spawnRot, parent)
+            : CreateDefaultPlayer(parent, point.transform.position, spawnRot, height, radius);
 
         string heroTag = hero != null ? hero.heroName + "_" : "";
         player.name = (human ? "Human_" : "Bot_") + heroTag + "T" + teamId + "_" + index;
@@ -137,7 +149,8 @@ public class PlayerSpawner : MonoBehaviour
         if (human) SetupHuman(player, hero);
         else SetupBot(player, hero);
 
-        ApplyColor(player, color);
+        if (hero == null || hero.visualPrefab == null)
+            ApplyColor(player, color);
     }
 
     HeroDefinition PickHero(bool human)
@@ -204,11 +217,12 @@ public class PlayerSpawner : MonoBehaviour
         cc.center = new Vector3(0f, height / 2f, 0f);
     }
 
-    GameObject CreateDefaultPlayer(Transform parent, Vector3 position, float height, float radius)
+    GameObject CreateDefaultPlayer(Transform parent, Vector3 position, Quaternion rotation, float height, float radius)
     {
         var root = new GameObject("Fighter");
         root.transform.SetParent(parent, false);
         root.transform.position = position;
+        root.transform.rotation = rotation;
 
         GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         body.name = "Model";

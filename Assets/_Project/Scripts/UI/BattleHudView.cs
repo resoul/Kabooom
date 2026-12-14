@@ -111,7 +111,23 @@ public class BattleHudView
     public void SetHero(UiModels.HeroOption hero, int currentHp)
     {
         if (hero == null) return;
-        heroDot.style.backgroundColor = hero.color;
+        if (hero.portrait != null)
+        {
+            heroDot.style.backgroundImage = new StyleBackground(hero.portrait);
+            heroDot.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            heroDot.style.backgroundColor = Color.clear;
+            heroDot.style.borderTopWidth = 0;
+            heroDot.style.borderRightWidth = 0;
+            heroDot.style.borderBottomWidth = 0;
+            heroDot.style.borderLeftWidth = 0;
+            heroDot.style.width = 44;
+            heroDot.style.height = 44;
+        }
+        else
+        {
+            heroDot.style.backgroundImage = StyleKeyword.None;
+            heroDot.style.backgroundColor = hero.color;
+        }
         heroName.text = hero.name;
         heroHp.text = Mathf.Max(0, currentHp) + " / " + hero.health + " HP";
     }

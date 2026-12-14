@@ -26,6 +26,7 @@ public class Shooter : MonoBehaviour
     PlayerIdentity identity;
     Health health;
     GrassStealth stealth;
+    Animator anim;
     float cooldownTimer;
     float stamina;
     float superTimer;
@@ -47,6 +48,7 @@ public class Shooter : MonoBehaviour
     {
         health = GetComponent<Health>();
         stealth = GetComponent<GrassStealth>();
+        anim = GetComponentInChildren<Animator>();
         stamina = Mathf.Max(1, staminaSlots);
     }
 
@@ -89,6 +91,7 @@ public class Shooter : MonoBehaviour
         else
             FireProjectile(direction, damage, bulletSpeed, range, bulletColor, 0.25f);
 
+        if (anim != null) anim.SetTrigger("Attack");
         if (stealth != null) stealth.RevealAfterAction();
         return true;
     }
@@ -126,6 +129,7 @@ public class Shooter : MonoBehaviour
             }
         }
 
+        if (anim != null) anim.SetTrigger("Attack");
         if (stealth != null) stealth.RevealAfterAction();
         return true;
     }

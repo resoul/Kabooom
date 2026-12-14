@@ -17,7 +17,8 @@ MonoBehaviour:
   combatType: 1
   description: Arcane caster firing heavy high-damage orbs that drain stamina quickly.
   accentColor: {r: 0.56, g: 0.45, b: 0.88, a: 1}
-  visualPrefab: {fileID: 0}
+  visualPrefab: {fileID: 5388369392609452066, guid: 17171fea1bd32465b8bb1c700d0e31c3, type: 3}
+  portrait: {fileID: 2800000, guid: c83d48348eb1e427ebb7060c45387b8f, type: 3}
   maxHp: 2500
   walkSpeed: 1.85
   playerHeight: 0.85

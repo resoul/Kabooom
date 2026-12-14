@@ -115,9 +115,12 @@
 }
 
 .hud__banner {
-    font-size: 84px;
+    font-size: 92px;
     letter-spacing: 8px;
-    color: rgb(250, 176, 127);
+    color: rgb(255, 255, 255);
+    -unity-text-outline-width: 4px;
+    -unity-text-outline-color: rgb(14, 16, 24);
+    text-shadow: 0px 4px 12px rgba(0, 0, 0, 0.75);
     -unity-font-style: bold;
     -unity-text-align: middle-center;
 }

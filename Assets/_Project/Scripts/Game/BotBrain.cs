@@ -30,7 +30,9 @@ public class BotBrain : MonoBehaviour
     PlayerIdentity identity;
     Health health;
     Shooter shooter;
+    Animator anim;
     PlayerIdentity target;
+    Vector3 lastPos;
     float repathTimer;
     bool wasDead;
     bool strafing;
@@ -60,6 +62,18 @@ public class BotBrain : MonoBehaviour
         agent.speed = moveSpeed;
         health = GetComponent<Health>();
         shooter = GetComponent<Shooter>();
+        anim = GetComponentInChildren<Animator>();
+        lastPos = transform.position;
+    }
+
+    void LateUpdate()
+    {
+        if (anim == null || !anim.isInitialized || anim.runtimeAnimatorController == null) return;
+        float dt = Time.deltaTime;
+        float moved = dt > 0f ? new Vector3(transform.position.x - lastPos.x, 0f, transform.position.z - lastPos.z).magnitude / dt : 0f;
+        lastPos = transform.position;
+        bool dead = health != null && health.IsDead;
+        anim.SetFloat("Speed", !dead && moveSpeed > 0f ? Mathf.Clamp01(moved / moveSpeed) : 0f);
     }
 
     void Update()

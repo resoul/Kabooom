@@ -5,6 +5,7 @@ using UnityEngine.UIElements;
 public class LobbyView
 {
     readonly VisualElement root;
+    readonly Button heroesBtn;
     readonly VisualElement heroAvatar;
     readonly VisualElement heroCapsule;
     readonly Label heroRole;
@@ -21,6 +22,7 @@ public class LobbyView
     public LobbyView(VisualElement container)
     {
         root = container.Q<VisualElement>("root");
+        heroesBtn = container.Q<Button>("heroes-btn");
         heroAvatar = container.Q<VisualElement>("hero-avatar");
         heroCapsule = container.Q<VisualElement>("hero-capsule");
         heroRole = container.Q<Label>("hero-role");
@@ -30,7 +32,7 @@ public class LobbyView
         mapName = container.Q<Label>("map-name");
         mapMeta = container.Q<Label>("map-meta");
 
-        container.Q<Button>("heroes-btn").clicked += () => OpenHeroesClicked?.Invoke();
+        heroesBtn.clicked += () => OpenHeroesClicked?.Invoke();
         container.Q<Button>("change-hero-btn").clicked += () => OpenHeroesClicked?.Invoke();
         container.Q<Button>("map-btn").clicked += () => OpenMapsClicked?.Invoke();
         container.Q<Button>("play-btn").clicked += () => PlayClicked?.Invoke();
@@ -39,6 +41,28 @@ public class LobbyView
     public void SetVisible(bool visible)
     {
         root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    public void SetHeroCount(int count)
+    {
+        if (heroesBtn != null)
+            heroesBtn.text = "HEROES (" + count + ")";
+    }
+
+    public void SetPreviewTexture(RenderTexture rt)
+    {
+        if (heroAvatar == null) return;
+        if (rt != null)
+        {
+            heroAvatar.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
+            heroAvatar.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            heroCapsule.style.display = DisplayStyle.None;
+        }
+        else
+        {
+            heroAvatar.style.backgroundImage = StyleKeyword.None;
+            heroCapsule.style.display = DisplayStyle.Flex;
+        }
     }
 
     public void SetSelection(UiModels.HeroOption hero, UiModels.MapOption map)

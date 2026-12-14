@@ -13,6 +13,7 @@ public class HeroSelectView
 
     readonly VisualElement root;
     readonly VisualElement grid;
+    readonly VisualElement detailAvatar;
     readonly VisualElement detailCapsule;
     readonly Label detailRole;
     readonly Label detailName;
@@ -44,6 +45,7 @@ public class HeroSelectView
         heroes = heroList;
         root = container.Q<VisualElement>("root");
         grid = container.Q<VisualElement>("grid");
+        detailAvatar = container.Q<VisualElement>("detail-avatar");
         detailCapsule = container.Q<VisualElement>("detail-capsule");
         detailRole = container.Q<Label>("detail-role");
         detailName = container.Q<Label>("detail-name");
@@ -94,9 +96,21 @@ public class HeroSelectView
             var card = new Button(() => Preview(index));
             card.AddToClassList("hero-card");
 
-            var capsule = new VisualElement();
-            capsule.AddToClassList("hero-card__capsule");
-            capsule.style.backgroundColor = hero.color;
+            if (hero.portrait != null)
+            {
+                var portrait = new VisualElement();
+                portrait.AddToClassList("hero-card__portrait");
+                portrait.style.backgroundImage = new StyleBackground(hero.portrait);
+                portrait.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+                card.Add(portrait);
+            }
+            else
+            {
+                var capsule = new VisualElement();
+                capsule.AddToClassList("hero-card__capsule");
+                capsule.style.backgroundColor = hero.color;
+                card.Add(capsule);
+            }
 
             var nameLabel = new Label(hero.name);
             nameLabel.AddToClassList("hero-card__name");
@@ -104,7 +118,6 @@ public class HeroSelectView
             var roleLabel = new Label(hero.combatType + " \u2022 " + hero.role);
             roleLabel.AddToClassList("hero-card__role");
 
-            card.Add(capsule);
             card.Add(nameLabel);
             card.Add(roleLabel);
             grid.Add(card);
@@ -123,7 +136,18 @@ public class HeroSelectView
             else cards[i].RemoveFromClassList("hero-card--selected");
         }
 
-        detailCapsule.style.backgroundColor = hero.color;
+        if (hero.portrait != null)
+        {
+            detailAvatar.style.backgroundImage = new StyleBackground(hero.portrait);
+            detailAvatar.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            detailCapsule.style.display = DisplayStyle.None;
+        }
+        else
+        {
+            detailAvatar.style.backgroundImage = StyleKeyword.None;
+            detailCapsule.style.display = DisplayStyle.Flex;
+            detailCapsule.style.backgroundColor = hero.color;
+        }
         detailRole.text = hero.combatType + " \u2022 " + hero.role;
         detailName.text = hero.name;
         detailDesc.text = hero.description;

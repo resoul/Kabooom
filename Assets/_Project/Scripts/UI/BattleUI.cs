@@ -46,6 +46,7 @@ public class BattleUI : MonoBehaviour
     MapManager mapManager;
     MatchController match;
     PlayerSpawner spawner;
+    HeroPreviewStage previewStage;
 
     int selectedHeroIndex;
     int selectedMapIndex;
@@ -99,6 +100,7 @@ public class BattleUI : MonoBehaviour
 
         mapManager = FindAnyObjectByType<MapManager>();
         spawner = FindAnyObjectByType<PlayerSpawner>();
+        previewStage = gameObject.AddComponent<HeroPreviewStage>();
 
         BuildOptions();
 
@@ -116,6 +118,7 @@ public class BattleUI : MonoBehaviour
         if (lobbyTree != null)
         {
             lobby = new LobbyView(InstantiateFull(root, lobbyTree, true));
+            lobby.SetHeroCount(heroOptions != null ? heroOptions.Length : 0);
             lobby.OpenHeroesClicked += ShowHeroes;
             lobby.OpenMapsClicked += ShowMaps;
             lobby.PlayClicked += StartMatch;
@@ -208,6 +211,7 @@ public class BattleUI : MonoBehaviour
 
     void HideAllScreens()
     {
+        previewStage?.SetActive(false);
         lobby?.SetVisible(false);
         heroSelect?.SetVisible(false);
         mapSelect?.SetVisible(false);
@@ -221,6 +225,17 @@ public class BattleUI : MonoBehaviour
         UiModels.HeroOption hero = heroOptions != null && selectedHeroIndex < heroOptions.Length ? heroOptions[selectedHeroIndex] : null;
         UiModels.MapOption map = mapOptions != null && selectedMapIndex < mapOptions.Length ? mapOptions[selectedMapIndex] : null;
         lobby.SetSelection(hero, map);
+
+        HeroDefinition heroAsset = heroes != null && selectedHeroIndex < heroes.Length ? heroes[selectedHeroIndex] : null;
+        if (previewStage != null && heroAsset != null && heroAsset.visualPrefab != null)
+        {
+            previewStage.Show(heroAsset.visualPrefab);
+            lobby.SetPreviewTexture(previewStage.Texture);
+        }
+        else
+        {
+            lobby.SetPreviewTexture(null);
+        }
     }
 
     void ShowLobby()
@@ -230,6 +245,7 @@ public class BattleUI : MonoBehaviour
         Time.timeScale = 1f;
         HideAllScreens();
         lobby?.SetVisible(true);
+        previewStage?.SetActive(true);
     }
 
     void ShowHeroes()
@@ -339,8 +355,12 @@ public class BattleUI : MonoBehaviour
             return;
         }
 
+        int humanTeam = GetHumanTeam();
+        int myTeam = humanTeam >= 0 ? humanTeam : 0;
+        int enemyTeam = myTeam == 0 ? 1 : 0;
+
         hud.SetVisible(true);
-        hud.SetScore(match.Kills(0), match.Kills(1), cfg.killsToWin, match.TimeLeft);
+        hud.SetScore(match.Kills(myTeam), match.Kills(enemyTeam), cfg.killsToWin, match.TimeLeft);
 
         if (match.Current == MatchController.State.Countdown)
             hud.SetBanner(match.CountdownNumber.ToString());
@@ -499,13 +519,20 @@ public class BattleUI : MonoBehaviour
         }
     }
 
+    int GetHumanTeam()
+    {
+        if (spawner != null && spawner.Human != null && spawner.Human.TryGetComponent(out PlayerIdentity id))
+            return id.teamId;
+        return -1;
+    }
+
     void ShowTeamResult()
     {
         if (result == null) return;
 
-        int humanTeam = -1;
-        if (spawner != null && spawner.Human != null && spawner.Human.TryGetComponent(out PlayerIdentity id))
-            humanTeam = id.teamId;
+        int humanTeam = GetHumanTeam();
+        int myTeam = humanTeam >= 0 ? humanTeam : 0;
+        int enemyTeam = myTeam == 0 ? 1 : 0;
 
         string outcome;
         if (match.WinnerTeam == MatchController.Draw) outcome = "DRAW";
@@ -513,7 +540,7 @@ public class BattleUI : MonoBehaviour
         else outcome = "TEAM " + (match.WinnerTeam + 1) + " WINS";
 
         string reasonText = match.Reason == MatchController.EndReason.TimeUp ? "Time is up" : "Kill limit reached";
-        ShowGenericResult(outcome, reasonText, match.Kills(0), match.Kills(1));
+        ShowGenericResult(outcome, reasonText, match.Kills(myTeam), match.Kills(enemyTeam));
     }
 
     void ShowGenericResult(string outcome, string reasonText, int leftScore, int rightScore)
