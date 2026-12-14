@@ -21,7 +21,7 @@ MonoBehaviour:
   countdownSeconds: 3
   freeForAllPlayers: 10
   humanIndex: 0
-  humanHero: {fileID: 11400000, guid: 5c43059dafb2d41fd9462f72181579f3, type: 2}
+  humanHero: {fileID: 11400000, guid: fed576f035d8b43e690f9a4b83c17be9, type: 2}
   heroes:
   - {fileID: 11400000, guid: 5c43059dafb2d41fd9462f72181579f3, type: 2}
   - {fileID: 11400000, guid: 1701af03e6bb949b7a072a62e24a0ff1, type: 2}

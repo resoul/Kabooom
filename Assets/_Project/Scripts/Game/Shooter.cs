@@ -1,12 +1,23 @@
-using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(PlayerIdentity))]
 public class Shooter : MonoBehaviour
 {
     static readonly RaycastHit[] LineBuffer = new RaycastHit[16];
+    static readonly Dictionary<(int, int), Mesh> SlashMeshCache = new Dictionary<(int, int), Mesh>();
+    static Material slashMaterial;
+
     const float MeleeArcDegrees = 115f;
     const float SuperHitBonusSeconds = 1.5f;
+    const float MinBurstCooldown = 0.18f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        SlashMeshCache.Clear();
+        slashMaterial = null;
+    }
 
     [Header("Attack")]
     public CombatType combatType = CombatType.Ranged;
@@ -17,11 +28,18 @@ public class Shooter : MonoBehaviour
     public float muzzleHeight = 0.5f;
     public float muzzleForward = 0.45f;
     public Color bulletColor = Color.yellow;
+    public GameObject projectilePrefab;
 
     [Header("Stamina & Super")]
     public int staminaSlots = 3;
     public float staminaRegenSeconds = 1.6f;
     public float superCooldown = 15f;
+    public bool isAreaSuper;
+    public GameObject superProjectilePrefab;
+    public float superCastRange = 7f;
+    public float superAreaRadius = 2.6f;
+    public int superVolleyCount = 14;
+    public float superDuration = 1.2f;
 
     PlayerIdentity identity;
     Health health;
@@ -50,6 +68,30 @@ public class Shooter : MonoBehaviour
         stealth = GetComponent<GrassStealth>();
         anim = GetComponentInChildren<Animator>();
         stamina = Mathf.Max(1, staminaSlots);
+        SyncAnimStyle();
+    }
+
+    int ResolveAnimStyle()
+    {
+        if (combatType == CombatType.Melee) return 0;
+        string n = identity != null && identity.hero != null ? identity.hero.heroName : "";
+        if (n.IndexOf("Mage", System.StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+        return 1;
+    }
+
+    void SyncAnimStyle()
+    {
+        if (anim != null && anim.isInitialized && anim.runtimeAnimatorController != null)
+            anim.SetInteger("HeroStyle", ResolveAnimStyle());
+    }
+
+    void TriggerAnim(string triggerName)
+    {
+        if (anim != null && anim.isInitialized && anim.runtimeAnimatorController != null)
+        {
+            anim.SetInteger("HeroStyle", ResolveAnimStyle());
+            anim.SetTrigger(triggerName);
+        }
     }
 
     void Update()
@@ -72,6 +114,12 @@ public class Shooter : MonoBehaviour
             superTimer = Mathf.Min(superCooldown, superTimer + SuperHitBonusSeconds);
     }
 
+    public void ResetOnRespawn()
+    {
+        stamina = Mathf.Max(1, staminaSlots);
+        cooldownTimer = 0f;
+    }
+
     public bool TryShoot(Vector3 direction)
     {
         if (Time.timeScale <= 0f) return false;
@@ -84,14 +132,14 @@ public class Shooter : MonoBehaviour
 
         transform.rotation = Quaternion.LookRotation(direction);
         stamina = Mathf.Max(0f, stamina - 1f);
-        cooldownTimer = fireCooldown;
+        cooldownTimer = Mathf.Min(fireCooldown, MinBurstCooldown);
 
         if (combatType == CombatType.Melee)
             PerformMelee(direction, damage, range, MeleeArcDegrees, bulletColor);
         else
             FireProjectile(direction, damage, bulletSpeed, range, bulletColor, 0.25f);
 
-        if (anim != null) anim.SetTrigger("Attack");
+        TriggerAnim("Attack");
         if (stealth != null) stealth.RevealAfterAction();
         return true;
     }
@@ -129,15 +177,61 @@ public class Shooter : MonoBehaviour
             }
         }
 
-        if (anim != null) anim.SetTrigger("Attack");
+        TriggerAnim("SuperAttack");
+        if (stealth != null) stealth.RevealAfterAction();
+        return true;
+    }
+
+    public bool TryUseSuperAt(Vector3 worldPoint)
+    {
+        if (Time.timeScale <= 0f || !SuperReady) return false;
+        if (health != null && health.IsDead) return false;
+
+        Vector3 offset = worldPoint - transform.position;
+        offset.y = 0f;
+        float maxDist = Mathf.Max(1f, superCastRange);
+        if (offset.magnitude > maxDist)
+            offset = offset.normalized * maxDist;
+
+        Vector3 targetPoint = transform.position + offset;
+        if (offset.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(offset.normalized);
+
+        superTimer = 0f;
+        cooldownTimer = Mathf.Min(cooldownTimer, 0.25f);
+
+        Color superColor = new Color(0.98f, 0.80f, 0.25f);
+        int superDamage = Mathf.RoundToInt(damage * 2.2f);
+        AreaSuperBarrage.Spawn(targetPoint, superAreaRadius, superDuration, superVolleyCount,
+            superDamage, identity, superProjectilePrefab != null ? superProjectilePrefab : projectilePrefab, superColor);
+
+        TriggerAnim("SuperAttack");
         if (stealth != null) stealth.RevealAfterAction();
         return true;
     }
 
     void FireProjectile(Vector3 direction, int dmg, float spd, float rng, Color color, float scale)
     {
-        Vector3 origin = transform.position + Vector3.up * muzzleHeight + direction * muzzleForward;
-        Bullet.Fire(origin, direction, gameObject, identity.teamId, dmg, spd, rng, color, scale);
+        Vector3 bodyOrigin = transform.position + Vector3.up * muzzleHeight;
+        int count = Physics.RaycastNonAlloc(bodyOrigin, direction, LineBuffer, muzzleForward,
+            ~0, QueryTriggerInteraction.Ignore);
+        if (count > 1) System.Array.Sort(LineBuffer, 0, count, Bullet.DistanceOrder);
+
+        for (int i = 0; i < count; i++)
+        {
+            Bullet.HitKind kind = Bullet.Classify(LineBuffer[i].collider, identity.teamId, gameObject);
+            if (kind == Bullet.HitKind.Ignore) continue;
+            if (kind == Bullet.HitKind.Enemy)
+            {
+                Health targetHealth = LineBuffer[i].collider.GetComponentInParent<Health>();
+                if (targetHealth != null) targetHealth.TakeDamage(dmg, true, identity);
+                NotifyEnemyHit();
+            }
+            return;
+        }
+
+        Vector3 origin = bodyOrigin + direction * muzzleForward;
+        Bullet.Fire(origin, direction, gameObject, identity.teamId, dmg, spd, rng, color, scale, projectilePrefab);
     }
 
     void FireSpread(Vector3 direction, int dmgPerBolt, float spd, float rng, Color color, int count, float stepDegrees)
@@ -186,6 +280,25 @@ public class Shooter : MonoBehaviour
         go.transform.position = transform.position + Vector3.up * 0.06f;
         go.transform.rotation = Quaternion.LookRotation(direction);
 
+        go.AddComponent<MeshFilter>().sharedMesh = GetOrCreateSlashMesh(radius, arcDegrees);
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = GetSlashMaterial();
+
+        var block = new MaterialPropertyBlock();
+        Color c = new Color(color.r, color.g, color.b, 0.45f);
+        block.SetColor("_BaseColor", c);
+        block.SetColor("_Color", c);
+        mr.SetPropertyBlock(block);
+
+        Destroy(go, 0.16f);
+    }
+
+    static Mesh GetOrCreateSlashMesh(float radius, float arcDegrees)
+    {
+        var key = (Mathf.RoundToInt(radius * 100f), Mathf.RoundToInt(arcDegrees));
+        if (SlashMeshCache.TryGetValue(key, out Mesh cached) && cached != null)
+            return cached;
+
         int segments = 10;
         var verts = new Vector3[segments + 2];
         var tris = new int[segments * 3];
@@ -204,20 +317,23 @@ public class Shooter : MonoBehaviour
             }
         }
 
-        var mesh = new Mesh { vertices = verts, triangles = tris };
+        var mesh = new Mesh { name = "MeleeSlash_" + key.Item1 + "_" + key.Item2, vertices = verts, triangles = tris };
         mesh.RecalculateNormals();
+        SlashMeshCache[key] = mesh;
+        return mesh;
+    }
 
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var mr = go.AddComponent<MeshRenderer>();
-        var mat = MapBuilder.CreateMaterial(null, new Color(color.r, color.g, color.b, 0.45f), "MeleeSlash");
-        mat.SetFloat("_Surface", 1f);
-        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        mat.SetInt("_ZWrite", 0);
-        mat.renderQueue = 3000;
-        mr.sharedMaterial = mat;
+    static Material GetSlashMaterial()
+    {
+        if (slashMaterial != null) return slashMaterial;
 
-        Destroy(go, 0.16f);
+        slashMaterial = MapBuilder.CreateMaterial(null, new Color(1f, 1f, 1f, 0.45f), "MeleeSlash");
+        slashMaterial.SetFloat("_Surface", 1f);
+        slashMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        slashMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        slashMaterial.SetInt("_ZWrite", 0);
+        slashMaterial.renderQueue = 3000;
+        return slashMaterial;
     }
 
     public bool HasLineOfFire(PlayerIdentity target)

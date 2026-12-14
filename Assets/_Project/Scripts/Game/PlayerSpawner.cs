@@ -100,7 +100,7 @@ public class PlayerSpawner : MonoBehaviour
         float height = hero != null ? hero.playerHeight : config.playerHeight;
         float radius = hero != null ? hero.playerRadius : config.playerRadius;
 
-        Vector3 faceDir = new Vector3(0f, 0f, -point.transform.position.z);
+        Vector3 faceDir = new Vector3(-point.transform.position.x, 0f, -point.transform.position.z);
         if (faceDir.sqrMagnitude < 0.01f) faceDir = Vector3.forward;
         Quaternion spawnRot = Quaternion.LookRotation(faceDir);
 
@@ -142,6 +142,13 @@ public class PlayerSpawner : MonoBehaviour
             shooter.staminaSlots = hero.staminaSlots;
             shooter.staminaRegenSeconds = hero.staminaRegenSeconds;
             shooter.superCooldown = hero.superCooldown;
+            shooter.projectilePrefab = hero.projectilePrefab;
+            shooter.isAreaSuper = hero.isAreaSuper;
+            shooter.superProjectilePrefab = hero.superProjectilePrefab;
+            shooter.superCastRange = hero.superCastRange;
+            shooter.superAreaRadius = hero.superAreaRadius;
+            shooter.superVolleyCount = hero.superVolleyCount;
+            shooter.superDuration = hero.superDuration;
         }
 
         if (player.GetComponent<GrassStealth>() == null) player.AddComponent<GrassStealth>();
@@ -151,6 +158,15 @@ public class PlayerSpawner : MonoBehaviour
 
         if (hero == null || hero.visualPrefab == null)
             ApplyColor(player, color);
+
+        Animator anim = player.GetComponentInChildren<Animator>();
+        if (anim != null)
+        {
+            if (anim.runtimeAnimatorController == null && hero != null && hero.animatorController != null)
+                anim.runtimeAnimatorController = hero.animatorController;
+            anim.Rebind();
+            anim.Update(0f);
+        }
     }
 
     HeroDefinition PickHero(bool human)

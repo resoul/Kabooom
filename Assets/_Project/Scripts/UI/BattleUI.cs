@@ -229,7 +229,7 @@ public class BattleUI : MonoBehaviour
         HeroDefinition heroAsset = heroes != null && selectedHeroIndex < heroes.Length ? heroes[selectedHeroIndex] : null;
         if (previewStage != null && heroAsset != null && heroAsset.visualPrefab != null)
         {
-            previewStage.Show(heroAsset.visualPrefab);
+            previewStage.Show(heroAsset.visualPrefab, heroAsset.animatorController);
             lobby.SetPreviewTexture(previewStage.Texture);
         }
         else

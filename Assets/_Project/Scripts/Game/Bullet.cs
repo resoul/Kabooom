@@ -61,21 +61,34 @@ public class Bullet : MonoBehaviour
     }
 
     public static Bullet Fire(Vector3 origin, Vector3 direction, GameObject owner, int teamId,
-        int damage, float speed, float range, Color color, float scale = 0.25f)
+        int damage, float speed, float range, Color color, float scale = 0.25f, GameObject visualPrefab = null)
     {
         var go = new GameObject("Bullet");
         go.transform.position = origin;
         go.transform.rotation = Quaternion.LookRotation(direction);
 
-        GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(visual.GetComponent<Collider>());
-        visual.transform.SetParent(go.transform, false);
-        visual.transform.localScale = Vector3.one * scale;
+        if (visualPrefab != null)
+        {
+            GameObject visual = Instantiate(visualPrefab, go.transform);
+            visual.name = "Visual";
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one * 0.65f;
+            foreach (Collider col in visual.GetComponentsInChildren<Collider>(true))
+                Destroy(col);
+        }
+        else
+        {
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(visual.GetComponent<Collider>());
+            visual.transform.SetParent(go.transform, false);
+            visual.transform.localScale = Vector3.one * scale;
 
-        var block = new MaterialPropertyBlock();
-        block.SetColor(BaseColorId, color);
-        block.SetColor(ColorId, color);
-        visual.GetComponent<Renderer>().SetPropertyBlock(block);
+            var block = new MaterialPropertyBlock();
+            block.SetColor(BaseColorId, color);
+            block.SetColor(ColorId, color);
+            visual.GetComponent<Renderer>().SetPropertyBlock(block);
+        }
 
         var bullet = go.AddComponent<Bullet>();
         bullet.Serial = ++nextSerial;

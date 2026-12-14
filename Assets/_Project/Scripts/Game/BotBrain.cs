@@ -261,8 +261,17 @@ public class BotBrain : MonoBehaviour
         if (!shooter.HasLineOfFire(target)) return;
 
         Quaternion error = Quaternion.Euler(0f, Random.Range(-aimErrorDegrees, aimErrorDegrees), 0f);
-        if (shooter.SuperReady) shooter.TryUseSuper(error * toTarget);
-        else if (shooter.Ready) shooter.TryShoot(error * toTarget);
+        if (shooter.SuperReady)
+        {
+            if (shooter.isAreaSuper && distance <= shooter.superCastRange + shooter.superAreaRadius * 0.5f)
+                shooter.TryUseSuperAt(target.transform.position);
+            else if (!shooter.isAreaSuper)
+                shooter.TryUseSuper(error * toTarget);
+        }
+        else if (shooter.Ready)
+        {
+            shooter.TryShoot(error * toTarget);
+        }
     }
 
     bool EnsureAgent()

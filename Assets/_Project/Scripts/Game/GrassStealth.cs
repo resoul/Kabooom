@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(PlayerIdentity))]
@@ -13,6 +14,7 @@ public class GrassStealth : MonoBehaviour
     Renderer[] renderers;
     float revealTimer;
     bool lastVisible = true;
+    bool appliedOnce;
 
     public bool InGrass { get; private set; }
     public bool VisibleToViewer { get; private set; }
@@ -60,13 +62,36 @@ public class GrassStealth : MonoBehaviour
 
     void Apply(bool visible)
     {
-        if (renderers == null || visible != lastVisible)
-            renderers = GetComponentsInChildren<Renderer>(true);
+        if (renderers == null)
+        {
+            var list = new List<Renderer>();
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (IsHudRenderer(r.transform)) continue;
+                list.Add(r);
+            }
+            renderers = list.ToArray();
+        }
+        else if (appliedOnce && visible == lastVisible)
+        {
+            return;
+        }
 
+        appliedOnce = true;
         lastVisible = visible;
 
         for (int i = 0; i < renderers.Length; i++)
             if (renderers[i] != null) renderers[i].enabled = visible;
+    }
+
+    static bool IsHudRenderer(Transform t)
+    {
+        while (t != null)
+        {
+            if (t.name == "HPBar" || t.name == "FootRing") return true;
+            t = t.parent;
+        }
+        return false;
     }
 
     static PlayerIdentity GetViewer()

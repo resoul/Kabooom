@@ -10,7 +10,6 @@ public class PlayerController : MonoBehaviour
     private CharacterController _cc;
     private Animator _anim;
     private float _verticalVelocity;
-    private bool _isDead;
     private Health _health;
 
     void Awake()
@@ -27,15 +26,9 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         if (Time.timeScale <= 0f) return;
-        if (_isDead) return;
         if (_health != null && _health.IsDead) return;
 
         bool isBusy = IsPlayingAction();
-
-        if (!isBusy)
-        {
-            HandleActions();
-        }
 
         Vector2 input = isBusy ? Vector2.zero : PlayerInput.GetMove();
         Vector3 dir = new Vector3(input.x, 0f, input.y);
@@ -70,23 +63,5 @@ public class PlayerController : MonoBehaviour
         AnimatorStateInfo next = _anim.GetNextAnimatorStateInfo(0);
 
         return current.IsTag("Action") || (_anim.IsInTransition(0) && next.IsTag("Action"));
-    }
-
-    private void HandleActions()
-    {
-        var kb = Keyboard.current;
-        if (kb == null || _anim == null) return;
-
-        if (kb.digit1Key.wasPressedThisFrame) _anim.SetTrigger("UseItem");
-        if (kb.digit2Key.wasPressedThisFrame) _anim.SetTrigger("SpawnGround");
-        if (kb.digit3Key.wasPressedThisFrame) _anim.SetTrigger("Interact");
-        if (kb.digit4Key.wasPressedThisFrame) _anim.SetTrigger("HitA");
-        if (kb.digit5Key.wasPressedThisFrame) _anim.SetTrigger("HitB");
-
-        if (kb.digit6Key.wasPressedThisFrame)
-        {
-            _isDead = true;
-            _anim.SetTrigger("Death");
-        }
     }
 }

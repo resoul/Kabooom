@@ -46,7 +46,7 @@ public class HeroPreviewStage : MonoBehaviour
         }
     }
 
-    public void Show(GameObject prefab)
+    public void Show(GameObject prefab, RuntimeAnimatorController fallbackController = null)
     {
         if (currentModel != null)
         {
@@ -59,9 +59,11 @@ public class HeroPreviewStage : MonoBehaviour
         currentModel = Instantiate(prefab, StageOrigin, Quaternion.Euler(0f, 155f, 0f), transform);
         foreach (Animator anim in currentModel.GetComponentsInChildren<Animator>(true))
         {
+            if (anim.runtimeAnimatorController == null && fallbackController != null)
+                anim.runtimeAnimatorController = fallbackController;
             anim.updateMode = AnimatorUpdateMode.UnscaledTime;
             anim.Rebind();
-            anim.Update(0f);
+            anim.Update(0.1f);
         }
 
         if (previewCam != null)

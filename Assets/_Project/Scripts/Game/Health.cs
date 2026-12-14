@@ -9,8 +9,12 @@ public class Health : MonoBehaviour
     public int currentHp;
     public bool respawnOnDeath = true;
     public float respawnDelay = 2.0f;
+    public float spawnShieldSeconds = 1.8f;
 
     public bool IsDead { get; private set; }
+    public bool IsInvulnerable => _invulnerableTimer > 0f;
+
+    private float _invulnerableTimer;
 
     private Vector3 _spawnPos;
     private Transform _hpBarFill;
@@ -43,6 +47,12 @@ public class Health : MonoBehaviour
         UpdateBar();
     }
 
+    void Update()
+    {
+        if (_invulnerableTimer > 0f)
+            _invulnerableTimer = Mathf.Max(0f, _invulnerableTimer - Time.deltaTime);
+    }
+
     void LateUpdate()
     {
         bool hiddenInGrass = false;
@@ -60,9 +70,13 @@ public class Health : MonoBehaviour
         if (_footRingRenderer != null)
         {
             _footRingRenderer.enabled = visible;
-            if (visible && _identity != null && !_identity.isBot && _shooter != null)
+            if (visible)
             {
-                Color targetColor = _shooter.SuperReady ? new Color(0.98f, 0.80f, 0.25f, 0.85f) : _ringBaseColor;
+                Color targetColor = _ringBaseColor;
+                if (_invulnerableTimer > 0f)
+                    targetColor = new Color(0.55f, 0.92f, 1f, 0.9f);
+                else if (_identity != null && !_identity.isBot && _shooter != null && _shooter.SuperReady)
+                    targetColor = new Color(0.98f, 0.80f, 0.25f, 0.85f);
                 SetRingColor(targetColor);
             }
         }
@@ -89,26 +103,28 @@ public class Health : MonoBehaviour
 
     public void TakeDamage(int damage, bool reveal = true, PlayerIdentity attacker = null)
     {
-        if (IsDead) return;
+        if (IsDead || _invulnerableTimer > 0f) return;
 
         currentHp -= damage;
 
         if (reveal && TryGetComponent(out GrassStealth stealth))
             stealth.RevealTemporarily(1.5f);
 
-        UpdateBar();
-
         if (currentHp <= 0)
         {
-            if (Killed != null) Killed(GetComponent<PlayerIdentity>(), attacker);
+            IsDead = true;
+            currentHp = 0;
+            UpdateBar();
+            if (Killed != null) Killed(_identity != null ? _identity : GetComponent<PlayerIdentity>(), attacker);
             StartCoroutine(DieRoutine());
+            return;
         }
+
+        UpdateBar();
     }
 
     IEnumerator DieRoutine()
     {
-        IsDead = true;
-        currentHp = 0;
         _anim = GetComponentInChildren<Animator>();
 
         if (_controller != null) _controller.enabled = false;
@@ -124,6 +140,8 @@ public class Health : MonoBehaviour
         {
             currentHp = maxHp;
             transform.position = _spawnPos;
+            _invulnerableTimer = spawnShieldSeconds;
+            if (_shooter != null) _shooter.ResetOnRespawn();
             UpdateBar();
 
             if (_anim != null) _anim.SetBool("isDead", false);

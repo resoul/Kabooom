@@ -20,8 +20,20 @@ public class HeroDefinition : ScriptableObject
     [Header("Visual")]
     [Tooltip("Optional character prefab (e.g. KayKit model). Uses default capsule when empty.")]
     public GameObject visualPrefab;
+    [Tooltip("Animator controller assigned to the hero model.")]
+    public RuntimeAnimatorController animatorController;
     [Tooltip("Optional portrait texture for hero cards and HUD.")]
     public Texture2D portrait;
+    [Tooltip("Optional 3D projectile model for ranged attacks (e.g. arrow_bow).")]
+    public GameObject projectilePrefab;
+
+    [Header("AoE Super (Archer / Mage)")]
+    public bool isAreaSuper;
+    public GameObject superProjectilePrefab;
+    public float superCastRange = 7f;
+    public float superAreaRadius = 2.6f;
+    public int superVolleyCount = 14;
+    public float superDuration = 1.2f;
 
     [Header("Movement & Health")]
     public int maxHp = 3500;

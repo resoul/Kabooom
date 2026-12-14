@@ -12,6 +12,7 @@ public class PlayerShooting : MonoBehaviour
     Shooter shooter;
     PlayerIdentity identity;
     Health health;
+    Animator anim;
     Camera cam;
 
     GameObject aimObject;
@@ -23,11 +24,17 @@ public class PlayerShooting : MonoBehaviour
     float aimHoldTime;
     Vector3 aimDirection;
 
+    bool superAiming;
+    bool superAimCancelled;
+    float superHoldTime;
+    Vector3 superTargetPoint;
+
     void Awake()
     {
         shooter = GetComponent<Shooter>();
         identity = GetComponent<PlayerIdentity>();
         health = GetComponent<Health>();
+        anim = GetComponentInChildren<Animator>();
         CreateAimIndicator();
     }
 
@@ -49,11 +56,62 @@ public class PlayerShooting : MonoBehaviour
         Mouse mouse = Mouse.current;
         Keyboard keyboard = Keyboard.current;
 
-        if (keyboard != null && keyboard.qKey.wasPressedThisFrame && shooter.SuperReady)
+        if (keyboard != null)
         {
-            TriggerSuper(mouse);
-            return;
+            if (keyboard.qKey.wasPressedThisFrame && shooter.SuperReady)
+            {
+                if (!shooter.isAreaSuper)
+                {
+                    TriggerSuper(mouse);
+                    return;
+                }
+
+                superAiming = true;
+                superAimCancelled = false;
+                superHoldTime = 0f;
+                aiming = false;
+            }
+
+            if (superAiming && mouse != null && mouse.rightButton.wasPressedThisFrame)
+                superAimCancelled = true;
+
+            if (superAiming && keyboard.qKey.isPressed)
+            {
+                superHoldTime += Time.deltaTime;
+                superTargetPoint = GetClampedMousePoint(mouse);
+
+                if (!superAimCancelled && superHoldTime >= QuickTapThreshold)
+                {
+                    SetSuperAimAnim(true);
+                    FacePoint(superTargetPoint);
+                    ShowAreaAimIndicator(superTargetPoint, shooter.superAreaRadius);
+                }
+                else
+                {
+                    SetSuperAimAnim(false);
+                    HideAimIndicator();
+                }
+            }
+
+            if (superAiming && keyboard.qKey.wasReleasedThisFrame)
+            {
+                bool cancelled = superAimCancelled;
+                bool quickTap = superHoldTime < QuickTapThreshold;
+                superAiming = false;
+                superAimCancelled = false;
+                SetSuperAimAnim(false);
+                HideAimIndicator();
+
+                if (!cancelled && shooter.SuperReady)
+                {
+                    if (quickTap) TriggerAreaSuperQuick();
+                    else shooter.TryUseSuperAt(superTargetPoint);
+                }
+                return;
+            }
         }
+
+        if (superAiming) return;
 
         if (mouse != null)
         {
@@ -110,6 +168,12 @@ public class PlayerShooting : MonoBehaviour
 
     void TriggerSuper(Mouse mouse)
     {
+        if (shooter.isAreaSuper)
+        {
+            TriggerAreaSuperQuick();
+            return;
+        }
+
         Vector3 dir;
         PlayerIdentity enemy = FindNearestEnemy();
         if (enemy != null)
@@ -120,6 +184,36 @@ public class PlayerShooting : MonoBehaviour
             dir = transform.forward;
 
         shooter.TryUseSuper(dir);
+    }
+
+    void TriggerAreaSuperQuick()
+    {
+        PlayerIdentity enemy = FindNearestEnemy(shooter.superCastRange);
+        Vector3 target = enemy != null
+            ? enemy.transform.position
+            : transform.position + transform.forward * (shooter.superCastRange * 0.65f);
+        shooter.TryUseSuperAt(target);
+    }
+
+    Vector3 GetClampedMousePoint(Mouse mouse)
+    {
+        Vector3 fallback = transform.position + transform.forward * (shooter.superCastRange * 0.65f);
+        if (mouse == null) return fallback;
+        if (cam == null) cam = Camera.main;
+        if (cam == null) return fallback;
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        var plane = new Plane(Vector3.up, Vector3.zero);
+        if (!plane.Raycast(ray, out float enter)) return fallback;
+
+        Vector3 hit = ray.GetPoint(enter);
+        Vector3 offset = hit - transform.position;
+        offset.y = 0f;
+        float maxDist = Mathf.Max(1f, shooter.superCastRange);
+        if (offset.magnitude > maxDist)
+            offset = offset.normalized * maxDist;
+
+        return transform.position + offset;
     }
 
     void QuickFire()
@@ -136,7 +230,24 @@ public class PlayerShooting : MonoBehaviour
     {
         aiming = false;
         aimCancelled = false;
+        superAiming = false;
+        superAimCancelled = false;
+        SetSuperAimAnim(false);
         HideAimIndicator();
+    }
+
+    void SetSuperAimAnim(bool active)
+    {
+        if (anim != null && anim.isInitialized && anim.runtimeAnimatorController != null)
+            anim.SetBool("IsAimingSuper", active);
+    }
+
+    void FacePoint(Vector3 point)
+    {
+        Vector3 dir = point - transform.position;
+        dir.y = 0f;
+        if (dir.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(dir);
     }
 
     bool IsPointerOverUi()
@@ -160,10 +271,11 @@ public class PlayerShooting : MonoBehaviour
         return direction.sqrMagnitude > 0.01f;
     }
 
-    PlayerIdentity FindNearestEnemy()
+    PlayerIdentity FindNearestEnemy(float maxRange = -1f)
     {
         PlayerIdentity best = null;
-        float bestSqr = shooter.range * shooter.range;
+        float r = maxRange > 0f ? maxRange : shooter.range;
+        float bestSqr = r * r;
 
         foreach (PlayerIdentity other in PlayerIdentity.All)
         {
@@ -218,6 +330,7 @@ public class PlayerShooting : MonoBehaviour
         if (aimObject == null || direction.sqrMagnitude < 0.0001f) return;
 
         aimObject.SetActive(true);
+        aimObject.transform.localPosition = new Vector3(0f, 0.05f, 0f);
         aimObject.transform.rotation = Quaternion.LookRotation(direction);
 
         Color c = isSuper ? new Color(0.98f, 0.80f, 0.25f, 0.42f) : new Color(1f, 1f, 1f, 0.30f);
@@ -227,6 +340,40 @@ public class PlayerShooting : MonoBehaviour
             BuildSectorMesh(shooter.range, 115f);
         else
             BuildBeamMesh(ClipRange(direction, shooter.range));
+    }
+
+    void ShowAreaAimIndicator(Vector3 worldCenter, float radius)
+    {
+        if (aimObject == null) return;
+
+        aimObject.SetActive(true);
+        aimObject.transform.position = new Vector3(worldCenter.x, 0.06f, worldCenter.z);
+        aimObject.transform.rotation = Quaternion.identity;
+        aimMaterial.color = new Color(0.98f, 0.80f, 0.25f, 0.38f);
+        BuildCircleMesh(radius);
+    }
+
+    void BuildCircleMesh(float radius)
+    {
+        int segments = 28;
+        var verts = new Vector3[segments + 2];
+        var tris = new int[segments * 3];
+        verts[0] = Vector3.zero;
+        for (int i = 0; i <= segments; i++)
+        {
+            float angle = (float)i / segments * Mathf.PI * 2f;
+            verts[i + 1] = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+            if (i < segments)
+            {
+                tris[i * 3] = 0;
+                tris[i * 3 + 1] = i + 2;
+                tris[i * 3 + 2] = i + 1;
+            }
+        }
+        aimMesh.Clear();
+        aimMesh.vertices = verts;
+        aimMesh.triangles = tris;
+        aimMesh.RecalculateNormals();
     }
 
     float ClipRange(Vector3 direction, float maxRange)

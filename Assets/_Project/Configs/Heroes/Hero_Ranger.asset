@@ -18,7 +18,15 @@ MonoBehaviour:
   description: Long-range archer with high-velocity arrows and steady pacing.
   accentColor: {r: 0.76, g: 0.62, b: 0.34, a: 1}
   visualPrefab: {fileID: 5617015456377976770, guid: fcf5de00322924c5587637ad1a2ef175, type: 3}
+  animatorController: {fileID: 9100000, guid: a92d9a044318a4cc8b0ae6a2048877e2, type: 2}
   portrait: {fileID: 2800000, guid: 60b36dedadb244fc0bb04be044ed4ed3, type: 3}
+  projectilePrefab: {fileID: 919132149155446097, guid: d8e2944759cc945f6b23366b1a513287, type: 3}
+  isAreaSuper: 1
+  superProjectilePrefab: {fileID: 919132149155446097, guid: d8e2944759cc945f6b23366b1a513287, type: 3}
+  superCastRange: 7
+  superAreaRadius: 2.6
+  superVolleyCount: 14
+  superDuration: 1.2
   maxHp: 2400
   walkSpeed: 1.9
   playerHeight: 0.85

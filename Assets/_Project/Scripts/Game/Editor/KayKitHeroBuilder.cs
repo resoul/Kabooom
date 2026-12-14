@@ -24,19 +24,29 @@ public static class KayKitHeroBuilder
         Directory.CreateDirectory(PortraitsFolder);
         Directory.CreateDirectory(AnimOutputFolder);
 
-        AnimatorController controller = BuildAnimatorController();
+        List<AnimationClip> allClips = LoadAllClips();
+        Avatar rigAvatar = LoadAvatar(AnimationsFolder + "/Rig_Medium_General.fbx");
+        Debug.Log("KayKitHeroBuilder: shared rigAvatar = " + (rigAvatar ? rigAvatar.name : "NONE"));
+
+        AnimatorController controller = BuildAnimatorController(allClips);
         AssetDatabase.SaveAssets();
+        AssetDatabase.ImportAsset(AnimOutputFolder + "/HeroAnimator.controller",
+            ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
         AssetDatabase.Refresh();
         controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(AnimOutputFolder + "/HeroAnimator.controller");
         AnimationClip idleClip = GetIdleClip(controller);
 
-        BuildHero("Knight", "Hero_Knight", "sword_1handed.fbx", "shield_badge_color.fbx", controller, idleClip);
-        BuildHero("Barbarian", "Hero_Barbarian", "axe_2handed.fbx", null, controller, idleClip);
-        BuildHero("Rogue", "Hero_Rogue", "dagger.fbx", null, controller, idleClip);
-        BuildHero("Rogue_Hooded", "Hero_RogueHooded", "crossbow_1handed.fbx", null, controller, idleClip);
-        BuildHero("Mage", "Hero_Mage", "staff.fbx", null, controller, idleClip);
-        BuildHero("Ranger", "Hero_Ranger", "bow_withString.fbx", null, controller, idleClip);
-        BuildHero("Skeleton_Mage", "Hero_SkeletonMage", "Skeleton_Staff.fbx", null, controller, idleClip);
+        GameObject arrowBow = AssetDatabase.LoadAssetAtPath<GameObject>(AssetsFolder + "/arrow_bow.fbx");
+        GameObject arrowCrossbow = AssetDatabase.LoadAssetAtPath<GameObject>(AssetsFolder + "/arrow_crossbow.fbx");
+        GameObject smokebomb = AssetDatabase.LoadAssetAtPath<GameObject>(AssetsFolder + "/smokebomb.fbx");
+
+        BuildHero("Knight", "Hero_Knight", "sword_1handed.fbx", "shield_badge_color.fbx", controller, idleClip, rigAvatar, null, false, null);
+        BuildHero("Barbarian", "Hero_Barbarian", "axe_2handed.fbx", null, controller, idleClip, rigAvatar, null, false, null);
+        BuildHero("Rogue", "Hero_Rogue", "dagger.fbx", null, controller, idleClip, rigAvatar, null, false, null);
+        BuildHero("Rogue_Hooded", "Hero_RogueHooded", "crossbow_1handed.fbx", null, controller, idleClip, rigAvatar, arrowCrossbow, false, null);
+        BuildHero("Mage", "Hero_Mage", "staff.fbx", null, controller, idleClip, rigAvatar, null, true, smokebomb);
+        BuildHero("Ranger", "Hero_Ranger", "bow_withString.fbx", null, controller, idleClip, rigAvatar, arrowBow, true, arrowBow);
+        BuildHero("Skeleton_Mage", "Hero_SkeletonMage", "Skeleton_Staff.fbx", null, controller, idleClip, rigAvatar, null, true, smokebomb);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -55,10 +65,11 @@ public static class KayKitHeroBuilder
     }
 
     static void BuildHero(string fbxName, string configName, string rightWeaponFbx, string leftWeaponFbx,
-        AnimatorController controller, AnimationClip idleClip)
+        AnimatorController controller, AnimationClip idleClip, Avatar rigAvatar,
+        GameObject projectilePrefab, bool isAreaSuper, GameObject superProjectilePrefab)
     {
         string charPath = CharactersFolder + "/" + fbxName + ".fbx";
-        EnsureCharacterAvatar(charPath);
+        EnsureCharacterAvatar(charPath, rigAvatar);
 
         GameObject charAsset = AssetDatabase.LoadAssetAtPath<GameObject>(charPath);
         if (charAsset == null)
@@ -67,7 +78,7 @@ public static class KayKitHeroBuilder
             return;
         }
 
-        Avatar avatar = LoadAvatar(charPath);
+        Avatar avatar = rigAvatar != null ? rigAvatar : LoadAvatar(charPath);
 
         var root = new GameObject(fbxName);
         GameObject model = Object.Instantiate(charAsset);
@@ -109,7 +120,15 @@ public static class KayKitHeroBuilder
         if (heroConfig != null)
         {
             heroConfig.visualPrefab = prefab;
+            heroConfig.animatorController = controller;
             heroConfig.portrait = portrait;
+            heroConfig.projectilePrefab = projectilePrefab;
+            heroConfig.isAreaSuper = isAreaSuper;
+            heroConfig.superProjectilePrefab = superProjectilePrefab;
+            heroConfig.superCastRange = 7f;
+            heroConfig.superAreaRadius = 2.6f;
+            heroConfig.superVolleyCount = 14;
+            heroConfig.superDuration = 1.2f;
             EditorUtility.SetDirty(heroConfig);
         }
     }
@@ -182,7 +201,7 @@ public static class KayKitHeroBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(pngPath);
     }
 
-    static void EnsureCharacterAvatar(string assetPath)
+    static void EnsureCharacterAvatar(string assetPath, Avatar rigAvatar)
     {
         var importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
         if (importer == null) return;
@@ -193,9 +212,20 @@ public static class KayKitHeroBuilder
             importer.animationType = ModelImporterAnimationType.Generic;
             changed = true;
         }
-        if (importer.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel)
+
+        ModelImporterAvatarSetup targetSetup = rigAvatar != null
+            ? ModelImporterAvatarSetup.CopyFromOther
+            : ModelImporterAvatarSetup.CreateFromThisModel;
+
+        if (importer.avatarSetup != targetSetup)
         {
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.avatarSetup = targetSetup;
+            changed = true;
+        }
+
+        if (rigAvatar != null && importer.sourceAvatar != rigAvatar)
+        {
+            importer.sourceAvatar = rigAvatar;
             changed = true;
         }
 
@@ -253,7 +283,7 @@ public static class KayKitHeroBuilder
         return null;
     }
 
-    static AnimatorController BuildAnimatorController()
+    static AnimatorController BuildAnimatorController(List<AnimationClip> clips)
     {
         string controllerPath = AnimOutputFolder + "/HeroAnimator.controller";
         var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
@@ -261,19 +291,24 @@ public static class KayKitHeroBuilder
 
         AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
         controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        controller.AddParameter("HeroStyle", AnimatorControllerParameterType.Int);
         controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("SuperAttack", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("IsAimingSuper", AnimatorControllerParameterType.Bool);
         controller.AddParameter("isDead", AnimatorControllerParameterType.Bool);
         controller.AddParameter("isMoving", AnimatorControllerParameterType.Bool);
 
-        List<AnimationClip> clips = LoadAllClips();
         AnimationClip idleClip = FindClip(clips, "Idle_A", "Idle");
         AnimationClip walkClip = FindClip(clips, "Walking_A", "Walking_B", "Walk");
-        AnimationClip attackClip = FindClip(clips, "1H_Melee_Attack_Chop", "Melee_1H_Attack_Chop", "Attack", "Shoot");
+        AnimationClip meleeAtk = FindClip(clips, "1H_Melee_Attack_Chop", "Melee_1H_Attack_Chop", "Attack");
+        AnimationClip meleeSup = FindClip(clips, "1H_Melee_Attack_Spin", "2H_Melee_Attack_Spin", "Jump_Chop") ?? meleeAtk;
+        AnimationClip bowAtk = FindClip(clips, "Ranged_Bow_Release", "Ranged_Bow_Draw") ?? meleeAtk;
+        AnimationClip bowSup = FindClip(clips, "Ranged_Bow_Release_Up", "Ranged_Bow_Draw_Up") ?? bowAtk;
+        AnimationClip bowAim = FindClip(clips, "Ranged_Bow_Draw_Up", "Ranged_Bow_Draw") ?? idleClip;
+        AnimationClip mageAtk = FindClip(clips, "Ranged_Magic_Raise", "Spellcast_Raise") ?? meleeAtk;
+        AnimationClip mageSup = FindClip(clips, "Ranged_Magic_Summon", "Spellcast_Summon") ?? mageAtk;
+        AnimationClip mageAim = mageAtk;
         AnimationClip deathClip = FindClip(clips, "Death_A", "Death");
-        Debug.Log("KayKitHeroBuilder clips -> Idle: " + (idleClip ? idleClip.name : "NONE")
-            + ", Walk: " + (walkClip ? walkClip.name : "NONE")
-            + ", Attack: " + (attackClip ? attackClip.name : "NONE")
-            + ", Death: " + (deathClip ? deathClip.name : "NONE"));
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
         AnimatorState idle = sm.AddState("Idle");
@@ -282,9 +317,6 @@ public static class KayKitHeroBuilder
 
         AnimatorState walk = sm.AddState("Walk");
         walk.motion = walkClip != null ? walkClip : idleClip;
-
-        AnimatorState attack = sm.AddState("Attack");
-        attack.motion = attackClip != null ? attackClip : idleClip;
 
         AnimatorState death = sm.AddState("Death");
         death.motion = deathClip != null ? deathClip : idleClip;
@@ -299,16 +331,16 @@ public static class KayKitHeroBuilder
         toIdle.hasExitTime = false;
         toIdle.duration = 0.12f;
 
-        AnimatorStateTransition anyToAttack = sm.AddAnyStateTransition(attack);
-        anyToAttack.AddCondition(AnimatorConditionMode.If, 0f, "Attack");
-        anyToAttack.AddCondition(AnimatorConditionMode.IfNot, 0f, "isDead");
-        anyToAttack.hasExitTime = false;
-        anyToAttack.duration = 0.05f;
+        AddStyleAttack(sm, idle, "Attack_Melee", meleeAtk, "Attack", 0);
+        AddStyleAttack(sm, idle, "Attack_Bow", bowAtk, "Attack", 1);
+        AddStyleAttack(sm, idle, "Attack_Mage", mageAtk, "Attack", 2);
 
-        AnimatorStateTransition attackToIdle = attack.AddTransition(idle);
-        attackToIdle.hasExitTime = true;
-        attackToIdle.exitTime = 0.85f;
-        attackToIdle.duration = 0.1f;
+        AddStyleAttack(sm, idle, "Super_Melee", meleeSup, "SuperAttack", 0);
+        AddStyleAttack(sm, idle, "Super_Bow", bowSup, "SuperAttack", 1);
+        AddStyleAttack(sm, idle, "Super_Mage", mageSup, "SuperAttack", 2);
+
+        AddAimState(sm, idle, walk, "Aim_Bow", bowAim, 1);
+        AddAimState(sm, idle, walk, "Aim_Mage", mageAim, 2);
 
         AnimatorStateTransition anyToDeath = sm.AddAnyStateTransition(death);
         anyToDeath.AddCondition(AnimatorConditionMode.If, 0f, "isDead");
@@ -323,6 +355,49 @@ public static class KayKitHeroBuilder
 
         EditorUtility.SetDirty(controller);
         return controller;
+    }
+
+    static void AddStyleAttack(AnimatorStateMachine sm, AnimatorState idle, string stateName,
+        AnimationClip clip, string triggerName, int styleValue)
+    {
+        AnimatorState state = sm.AddState(stateName);
+        state.motion = clip != null ? clip : idle.motion;
+
+        AnimatorStateTransition enter = sm.AddAnyStateTransition(state);
+        enter.AddCondition(AnimatorConditionMode.If, 0f, triggerName);
+        enter.AddCondition(AnimatorConditionMode.Equals, styleValue, "HeroStyle");
+        enter.AddCondition(AnimatorConditionMode.IfNot, 0f, "isDead");
+        enter.hasExitTime = false;
+        enter.duration = 0.05f;
+
+        AnimatorStateTransition exit = state.AddTransition(idle);
+        exit.hasExitTime = true;
+        exit.exitTime = 0.85f;
+        exit.duration = 0.1f;
+    }
+
+    static void AddAimState(AnimatorStateMachine sm, AnimatorState idle, AnimatorState walk,
+        string stateName, AnimationClip clip, int styleValue)
+    {
+        AnimatorState state = sm.AddState(stateName);
+        state.motion = clip != null ? clip : idle.motion;
+
+        AnimatorStateTransition fromIdle = idle.AddTransition(state);
+        fromIdle.AddCondition(AnimatorConditionMode.If, 0f, "IsAimingSuper");
+        fromIdle.AddCondition(AnimatorConditionMode.Equals, styleValue, "HeroStyle");
+        fromIdle.hasExitTime = false;
+        fromIdle.duration = 0.08f;
+
+        AnimatorStateTransition fromWalk = walk.AddTransition(state);
+        fromWalk.AddCondition(AnimatorConditionMode.If, 0f, "IsAimingSuper");
+        fromWalk.AddCondition(AnimatorConditionMode.Equals, styleValue, "HeroStyle");
+        fromWalk.hasExitTime = false;
+        fromWalk.duration = 0.08f;
+
+        AnimatorStateTransition exit = state.AddTransition(idle);
+        exit.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsAimingSuper");
+        exit.hasExitTime = false;
+        exit.duration = 0.1f;
     }
 
     static List<AnimationClip> LoadAllClips()
@@ -349,31 +424,43 @@ public static class KayKitHeroBuilder
         var importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
         if (importer == null) return;
 
+        bool changed = false;
+        if (importer.animationType != ModelImporterAnimationType.Generic)
+        {
+            importer.animationType = ModelImporterAnimationType.Generic;
+            changed = true;
+        }
+        if (importer.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel)
+        {
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            changed = true;
+        }
+
         ModelImporterClipAnimation[] clips = importer.clipAnimations;
         if (clips == null || clips.Length == 0)
             clips = importer.defaultClipAnimations;
-        if (clips == null || clips.Length == 0) return;
-
-        bool changed = false;
-        for (int i = 0; i < clips.Length; i++)
+        if (clips != null && clips.Length > 0)
         {
-            string n = clips[i].name;
-            bool shouldLoop = n.StartsWith("Idle", System.StringComparison.OrdinalIgnoreCase)
-                || n.StartsWith("Walking", System.StringComparison.OrdinalIgnoreCase)
-                || n.StartsWith("Running", System.StringComparison.OrdinalIgnoreCase);
-
-            if (shouldLoop && !clips[i].loopTime)
+            for (int i = 0; i < clips.Length; i++)
             {
-                clips[i].loopTime = true;
-                changed = true;
+                string n = clips[i].name;
+                bool shouldLoop = n.StartsWith("Idle", System.StringComparison.OrdinalIgnoreCase)
+                    || n.StartsWith("Walking", System.StringComparison.OrdinalIgnoreCase)
+                    || n.StartsWith("Running", System.StringComparison.OrdinalIgnoreCase);
+
+                if (shouldLoop && !clips[i].loopTime)
+                {
+                    clips[i].loopTime = true;
+                    changed = true;
+                }
             }
+
+            if (changed)
+                importer.clipAnimations = clips;
         }
 
         if (changed)
-        {
-            importer.clipAnimations = clips;
             importer.SaveAndReimport();
-        }
     }
 
     static AnimationClip FindClip(List<AnimationClip> clips, params string[] candidates)

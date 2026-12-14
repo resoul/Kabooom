@@ -18,7 +18,15 @@ MonoBehaviour:
   description: Undead necromancer firing dark bolts with fast stamina recovery.
   accentColor: {r: 0.68, g: 0.42, b: 0.82, a: 1}
   visualPrefab: {fileID: 2552994717857606977, guid: 9f734a01689ca40959dc9fdc5d4257f9, type: 3}
+  animatorController: {fileID: 9100000, guid: a92d9a044318a4cc8b0ae6a2048877e2, type: 2}
   portrait: {fileID: 2800000, guid: ef4b7fc0be89f4bd498bcbd91ee8ed64, type: 3}
+  projectilePrefab: {fileID: 0}
+  isAreaSuper: 1
+  superProjectilePrefab: {fileID: 919132149155446097, guid: 9340bb03aab444607b162d13cab6791a, type: 3}
+  superCastRange: 7
+  superAreaRadius: 2.6
+  superVolleyCount: 14
+  superDuration: 1.2
   maxHp: 2300
   walkSpeed: 1.95
   playerHeight: 0.85
