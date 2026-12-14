@@ -15,9 +15,19 @@ public class Health : MonoBehaviour
     private Vector3 _spawnPos;
     private Transform _hpBarFill;
     private Transform _hpBarRoot;
+    private TextMesh _hpText;
+    private Transform[] _staminaFills;
+    private Renderer _footRingRenderer;
+    private MaterialPropertyBlock _ringBlock;
+    private Color _ringBaseColor;
+    private Shooter _shooter;
+    private PlayerIdentity _identity;
     private Camera _cam;
     private Animator _anim;
     private CharacterController _controller;
+
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
 
     void Start()
     {
@@ -26,20 +36,54 @@ public class Health : MonoBehaviour
         _cam = Camera.main;
         _anim = GetComponentInChildren<Animator>();
         _controller = GetComponent<CharacterController>();
+        _shooter = GetComponent<Shooter>();
+        _identity = GetComponent<PlayerIdentity>();
         CreateHealthBar();
+        CreateFootRing();
+        UpdateBar();
     }
 
     void LateUpdate()
     {
+        bool hiddenInGrass = false;
+        if (TryGetComponent(out GrassStealth stealth))
+            hiddenInGrass = !stealth.VisibleToViewer;
+
+        bool visible = !IsDead && !hiddenInGrass;
+
         if (_hpBarRoot != null && _cam != null)
         {
             _hpBarRoot.rotation = _cam.transform.rotation;
+            _hpBarRoot.gameObject.SetActive(visible);
+        }
 
-            bool hiddenInGrass = false;
-            if (TryGetComponent(out GrassStealth stealth))
-                hiddenInGrass = !stealth.VisibleToViewer;
+        if (_footRingRenderer != null)
+        {
+            _footRingRenderer.enabled = visible;
+            if (visible && _identity != null && !_identity.isBot && _shooter != null)
+            {
+                Color targetColor = _shooter.SuperReady ? new Color(0.98f, 0.80f, 0.25f, 0.85f) : _ringBaseColor;
+                SetRingColor(targetColor);
+            }
+        }
 
-            _hpBarRoot.gameObject.SetActive(!IsDead && !hiddenInGrass);
+        if (visible && _staminaFills != null && _shooter != null)
+        {
+            float stamina = _shooter.Stamina;
+            float totalWidth = 1.14f;
+            float gap = 0.04f;
+            int count = _staminaFills.Length;
+            float segWidth = (totalWidth - gap * (count - 1)) / count;
+            float startX = -totalWidth * 0.5f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float fill = Mathf.Clamp01(stamina - i);
+                Transform t = _staminaFills[i];
+                t.localScale = new Vector3(Mathf.Max(0.001f, segWidth * fill), 0.06f, 0.05f);
+                float centerX = startX + i * (segWidth + gap) + segWidth * fill * 0.5f;
+                t.localPosition = new Vector3(centerX, -0.13f, -0.02f);
+            }
         }
     }
 
@@ -96,7 +140,7 @@ public class Health : MonoBehaviour
     {
         _hpBarRoot = new GameObject("HPBar").transform;
         _hpBarRoot.SetParent(transform);
-        float barHeight = _controller != null ? _controller.height + 0.45f : 2.3f;
+        float barHeight = _controller != null ? _controller.height + 0.55f : 2.3f;
         _hpBarRoot.localPosition = new Vector3(0f, barHeight, 0f);
 
         GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -111,16 +155,98 @@ public class Health : MonoBehaviour
         fill.transform.SetParent(_hpBarRoot);
         fill.transform.localPosition = new Vector3(0f, 0f, -0.02f);
         fill.transform.localScale = new Vector3(1.14f, 0.1f, 0.05f);
-        fill.GetComponent<Renderer>().material.color = new Color(0.9f, 0.2f, 0.2f);
+        fill.GetComponent<Renderer>().material.color = ResolveBarColor();
         _hpBarFill = fill.transform;
+
+        var textObj = new GameObject("HPText");
+        textObj.transform.SetParent(_hpBarRoot, false);
+        textObj.transform.localPosition = new Vector3(0f, 0.22f, -0.03f);
+        textObj.transform.localScale = Vector3.one * 0.08f;
+        _hpText = textObj.AddComponent<TextMesh>();
+        _hpText.alignment = TextAlignment.Center;
+        _hpText.anchor = TextAnchor.MiddleCenter;
+        _hpText.fontSize = 36;
+        _hpText.fontStyle = FontStyle.Bold;
+        _hpText.color = Color.white;
+
+        if (_identity != null && !_identity.isBot && _shooter != null)
+            CreateStaminaBars();
+    }
+
+    void CreateStaminaBars()
+    {
+        int count = _shooter.StaminaSlots;
+        _staminaFills = new Transform[count];
+
+        GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(bg.GetComponent<Collider>());
+        bg.transform.SetParent(_hpBarRoot);
+        bg.transform.localPosition = new Vector3(0f, -0.13f, 0f);
+        bg.transform.localScale = new Vector3(1.2f, 0.09f, 0.05f);
+        bg.GetComponent<Renderer>().material.color = Color.black;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(seg.GetComponent<Collider>());
+            seg.transform.SetParent(_hpBarRoot);
+            seg.GetComponent<Renderer>().material.color = new Color(0.98f, 0.65f, 0.20f);
+            _staminaFills[i] = seg.transform;
+        }
+    }
+
+    void CreateFootRing()
+    {
+        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.name = "FootRing";
+        Destroy(ring.GetComponent<Collider>());
+        ring.transform.SetParent(transform, false);
+        float radius = _controller != null ? _controller.radius : 0.3f;
+        ring.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+        ring.transform.localScale = new Vector3(radius * 3.1f, 0.01f, radius * 3.1f);
+
+        _footRingRenderer = ring.GetComponent<Renderer>();
+        _ringBlock = new MaterialPropertyBlock();
+        _ringBaseColor = ResolveBarColor();
+        _ringBaseColor.a = 0.7f;
+        SetRingColor(_ringBaseColor);
+    }
+
+    void SetRingColor(Color color)
+    {
+        if (_footRingRenderer == null) return;
+        _ringBlock.SetColor(BaseColorId, color);
+        _ringBlock.SetColor(ColorId, color);
+        _footRingRenderer.SetPropertyBlock(_ringBlock);
+    }
+
+    Color ResolveBarColor()
+    {
+        if (_identity != null && !_identity.isBot)
+            return new Color(0.22f, 0.85f, 0.35f);
+
+        var spawner = FindAnyObjectByType<PlayerSpawner>();
+        if (spawner != null && spawner.Human != null &&
+            spawner.Human.TryGetComponent(out PlayerIdentity humanId) &&
+            !humanId.IsEnemyOf(_identity))
+        {
+            return new Color(0.25f, 0.62f, 0.96f);
+        }
+
+        return new Color(0.92f, 0.25f, 0.25f);
     }
 
     void UpdateBar()
     {
-        if (_hpBarFill == null) return;
-        float ratio = Mathf.Clamp01((float)currentHp / maxHp);
-        _hpBarFill.localScale = new Vector3(1.14f * ratio, 0.1f, 0.05f);
-        _hpBarFill.localPosition = new Vector3(-(1.14f * (1f - ratio)) * 0.5f, 0f, -0.02f);
+        if (_hpBarFill != null)
+        {
+            float ratio = Mathf.Clamp01((float)currentHp / maxHp);
+            _hpBarFill.localScale = new Vector3(1.14f * ratio, 0.1f, 0.05f);
+            _hpBarFill.localPosition = new Vector3(-(1.14f * (1f - ratio)) * 0.5f, 0f, -0.02f);
+        }
+
+        if (_hpText != null)
+            _hpText.text = Mathf.Max(0, currentHp).ToString();
     }
 
     public void OnModelChanged()

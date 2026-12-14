@@ -231,3 +231,85 @@
     color: rgba(255, 255, 255, 0.5);
     -unity-font-style: bold;
 }
+
+.kill-feed {
+    position: absolute;
+    right: 48px;
+    top: 86px;
+    align-items: flex-end;
+}
+
+.kill-feed__item {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(18, 20, 28, 0.82);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    padding: 6px 12px;
+    margin-bottom: 6px;
+}
+
+.kill-feed__name {
+    font-size: 13px;
+    letter-spacing: 1px;
+    -unity-font-style: bold;
+}
+
+.kill-feed__arrow {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.5);
+    margin-left: 8px;
+    margin-right: 8px;
+}
+
+.spectate-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 42px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.spectate-bar__tag {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: rgb(18, 20, 28);
+    background-color: rgb(250, 176, 127);
+    padding: 6px 12px;
+    border-radius: 6px;
+    -unity-font-style: bold;
+    margin-right: 12px;
+}
+
+.spectate-bar__name {
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: rgb(255, 255, 255);
+    background-color: rgba(18, 20, 28, 0.85);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 8px 18px;
+    -unity-font-style: bold;
+    margin-right: 12px;
+}
+
+.spectate-bar__btn {
+    background-color: rgba(34, 38, 52, 0.9);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    color: rgb(255, 255, 255);
+    font-size: 13px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    padding: 10px 18px;
+}
+
+.spectate-bar__btn:hover {
+    background-color: rgb(46, 52, 70);
+    border-color: rgba(250, 176, 127, 0.7);
+}

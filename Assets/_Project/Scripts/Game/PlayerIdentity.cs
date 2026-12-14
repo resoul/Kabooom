@@ -8,6 +8,7 @@ public class PlayerIdentity : MonoBehaviour
     public int teamId;
     public int slot;
     public bool isBot;
+    public HeroDefinition hero;
 
     void OnEnable()
     {

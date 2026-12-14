@@ -33,10 +33,22 @@ public class MapManager : MonoBehaviour
     public MapGrid CurrentGrid { get; private set; }
 
     public static bool Loading { get; private set; }
+    public static event System.Action<string> LoadingStarted;
+    public static event System.Action<float, string> LoadingProgress;
+    public static event System.Action LoadingFinished;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        Loading = false;
+        LoadingStarted = null;
+        LoadingProgress = null;
+        LoadingFinished = null;
+    }
 
     void Awake()
     {
-        if (!buildOnAwake) return;
+        if (!buildOnAwake || BattleUI.IsActive) return;
 
         if (Application.isPlaying)
         {
@@ -80,6 +92,18 @@ public class MapManager : MonoBehaviour
         NewMatch(0);
     }
 
+    public void ClearMatch()
+    {
+        var zone = GetComponent<ZoneController>();
+        if (zone != null) zone.Stop();
+
+        var match = GetComponent<MatchController>();
+        if (match != null) match.Stop();
+
+        var spawner = FindAnyObjectByType<PlayerSpawner>();
+        if (spawner != null) spawner.ClearPlayers();
+    }
+
     static void RunSync(IEnumerator steps)
     {
         while (steps.MoveNext()) { }
@@ -89,10 +113,15 @@ public class MapManager : MonoBehaviour
     {
         Loading = true;
         bool screen = showLoadingScreen;
+        bool useExternal = BattleUI.IsActive;
 
         try
         {
-            if (screen) LoadingScreen.Show("Preparing");
+            if (screen)
+            {
+                if (useExternal) LoadingStarted?.Invoke("Preparing");
+                else LoadingScreen.Show("Preparing");
+            }
             yield return null;
             yield return null;
 
@@ -106,13 +135,19 @@ public class MapManager : MonoBehaviour
         finally
         {
             Loading = false;
-            if (screen) LoadingScreen.Hide();
+            if (screen)
+            {
+                if (useExternal) LoadingFinished?.Invoke();
+                else LoadingScreen.Hide();
+            }
         }
     }
 
     static void Report(float progress, string message)
     {
-        if (Application.isPlaying) LoadingScreen.SetProgress(progress, message);
+        if (!Application.isPlaying) return;
+        if (BattleUI.IsActive) LoadingProgress?.Invoke(progress, message);
+        else LoadingScreen.SetProgress(progress, message);
     }
 
     IEnumerator BuildSteps(int requestedSeed, bool respawnPlayers)

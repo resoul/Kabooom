@@ -35,6 +35,7 @@ public class Bullet : MonoBehaviour
     int teamId;
     GameObject owner;
     PlayerIdentity attacker;
+    Shooter shooter;
     float travelled;
 
     public int Serial { get; private set; }
@@ -60,7 +61,7 @@ public class Bullet : MonoBehaviour
     }
 
     public static Bullet Fire(Vector3 origin, Vector3 direction, GameObject owner, int teamId,
-        int damage, float speed, float range, Color color)
+        int damage, float speed, float range, Color color, float scale = 0.25f)
     {
         var go = new GameObject("Bullet");
         go.transform.position = origin;
@@ -69,7 +70,7 @@ public class Bullet : MonoBehaviour
         GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Destroy(visual.GetComponent<Collider>());
         visual.transform.SetParent(go.transform, false);
-        visual.transform.localScale = Vector3.one * 0.25f;
+        visual.transform.localScale = Vector3.one * scale;
 
         var block = new MaterialPropertyBlock();
         block.SetColor(BaseColorId, color);
@@ -80,6 +81,7 @@ public class Bullet : MonoBehaviour
         bullet.Serial = ++nextSerial;
         bullet.owner = owner;
         bullet.attacker = owner != null ? owner.GetComponent<PlayerIdentity>() : null;
+        bullet.shooter = owner != null ? owner.GetComponent<Shooter>() : null;
         bullet.teamId = teamId;
         bullet.damage = damage;
         bullet.speed = speed;
@@ -123,6 +125,7 @@ public class Bullet : MonoBehaviour
             {
                 Health health = hit.collider.GetComponentInParent<Health>();
                 if (health != null) health.TakeDamage(damage, true, attacker);
+                if (shooter != null) shooter.NotifyEnemyHit();
             }
 
             Destroy(gameObject);

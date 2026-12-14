@@ -52,7 +52,11 @@ public class ZoneController : MonoBehaviour
     float timer;
     int stage;
     bool active;
+    const float NoticeDuration = 2f;
+
     bool playerOutside;
+    Phase lastNoticePhase;
+    float noticeTimer;
     Material baseMaterial;
     Transform player;
     Transform[] slabs;
@@ -104,6 +108,9 @@ public class ZoneController : MonoBehaviour
 
         BuildVisual();
         active = true;
+        phase = Phase.Waiting;
+        lastNoticePhase = Phase.Waiting;
+        noticeTimer = NoticeDuration;
 
         StartCoroutine(Run());
         StartCoroutine(DamageLoop());
@@ -185,6 +192,16 @@ public class ZoneController : MonoBehaviour
     void Update()
     {
         if (!active) return;
+
+        if (phase != lastNoticePhase)
+        {
+            lastNoticePhase = phase;
+            noticeTimer = NoticeDuration;
+        }
+        else if (noticeTimer > 0f)
+        {
+            noticeTimer -= Time.deltaTime;
+        }
 
         if (player == null)
         {
@@ -305,19 +322,23 @@ public class ZoneController : MonoBehaviour
             GUI.color = Color.white;
         }
 
-        string text;
-        switch (phase)
+        float h = Screen.height * 0.06f;
+        float topY = Screen.height * 0.13f;
+
+        if (noticeTimer > 0f)
         {
-            case Phase.Waiting: text = "Zone closes in " + Mathf.CeilToInt(timer) + "s"; break;
-            case Phase.Shrinking: text = "Zone is closing!"; break;
-            default: text = "Final zone"; break;
+            string text;
+            switch (phase)
+            {
+                case Phase.Waiting: text = "Zone closes in " + Mathf.CeilToInt(timer) + "s"; break;
+                case Phase.Shrinking: text = "Zone is closing!"; break;
+                default: text = "Final zone"; break;
+            }
+            DrawLabel(new Rect(0, topY, Screen.width, h), text, Color.white);
         }
 
-        float h = Screen.height * 0.06f;
-        DrawLabel(new Rect(0, Screen.height * 0.03f, Screen.width, h), text, Color.white);
-
         if (playerOutside)
-            DrawLabel(new Rect(0, Screen.height * 0.03f + h, Screen.width, h),
+            DrawLabel(new Rect(0, topY + h, Screen.width, h),
                 "Get back into the zone!", new Color(1f, 0.4f, 0.4f));
     }
 

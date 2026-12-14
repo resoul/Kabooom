@@ -35,7 +35,7 @@ public class MatchResultView
     }
 
     public void ShowResult(string outcome, string reasonText, int blue, int red,
-        UIDevCatalog.MapOption map, UIDevCatalog.HeroOption hero)
+        UiModels.MapOption map, UiModels.HeroOption hero)
     {
         title.text = outcome;
         title.RemoveFromClassList("result__title--victory");

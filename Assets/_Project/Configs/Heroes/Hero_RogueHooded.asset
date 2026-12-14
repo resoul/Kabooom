@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 051035f7c54fe4fcca52747602a0e9f2, type: 3}
+  m_Name: Hero_RogueHooded
+  m_EditorClassIdentifier: Assembly-CSharp::HeroDefinition
+  heroName: Rogue Hooded
+  role: Skirmisher
+  combatType: 1
+  description: Stealthy ambush shooter built for grass lanes and mid-range duels.
+  accentColor: {r: 0.22, g: 0.56, b: 0.36, a: 1}
+  visualPrefab: {fileID: 0}
+  maxHp: 3100
+  walkSpeed: 2.15
+  playerHeight: 0.82
+  playerRadius: 0.28
+  damage: 620
+  range: 8.5
+  fireCooldown: 0.55
+  bulletSpeed: 20
+  staminaSlots: 4
+  staminaRegenSeconds: 1.2
+  superCooldown: 15

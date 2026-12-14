@@ -41,7 +41,7 @@ public class LobbyView
         root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
-    public void SetSelection(UIDevCatalog.HeroOption hero, UIDevCatalog.MapOption map)
+    public void SetSelection(UiModels.HeroOption hero, UiModels.MapOption map)
     {
         if (hero != null)
         {

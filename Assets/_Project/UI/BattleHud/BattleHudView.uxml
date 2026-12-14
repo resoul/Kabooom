@@ -29,8 +29,16 @@
             <ui:Label name="banner" text="" class="hud__banner" />
         </ui:VisualElement>
 
+        <ui:VisualElement name="kill-feed" class="kill-feed" />
+
+        <ui:VisualElement name="spectate-bar" class="spectate-bar">
+            <ui:Label text="SPECTATING" class="spectate-bar__tag" />
+            <ui:Label name="spectate-name" text="BARBARIAN" class="spectate-bar__name" />
+            <ui:Button name="spectate-leave-btn" text="LEAVE" class="spectate-bar__btn" />
+        </ui:VisualElement>
+
         <ui:VisualElement class="hud__bottom">
-            <ui:VisualElement class="hud__hero-pill">
+            <ui:VisualElement name="hero-pill" class="hud__hero-pill">
                 <ui:VisualElement name="hero-dot" class="hud__hero-dot" />
                 <ui:VisualElement class="hud__hero-meta">
                     <ui:Label name="hero-name" text="KNIGHT" class="hud__hero-name" />

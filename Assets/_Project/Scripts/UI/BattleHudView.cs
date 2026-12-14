@@ -4,12 +4,19 @@ using UnityEngine.UIElements;
 
 public class BattleHudView
 {
+    const int MaxKillFeedItems = 4;
+    const long KillFeedDurationMs = 4000;
+
     readonly VisualElement root;
     readonly Label scoreBlue;
     readonly Label scoreRed;
     readonly Label timerLabel;
     readonly Label goalLabel;
     readonly Label bannerLabel;
+    readonly VisualElement killFeed;
+    readonly VisualElement spectateBar;
+    readonly Label spectateName;
+    readonly VisualElement heroPill;
     readonly VisualElement heroDot;
     readonly Label heroName;
     readonly Label heroHp;
@@ -19,6 +26,7 @@ public class BattleHudView
 
     public event Action SuperClicked;
     public event Action EndMatchClicked;
+    public event Action LeaveSpectateClicked;
 
     public BattleHudView(VisualElement container)
     {
@@ -28,6 +36,10 @@ public class BattleHudView
         timerLabel = container.Q<Label>("timer");
         goalLabel = container.Q<Label>("goal");
         bannerLabel = container.Q<Label>("banner");
+        killFeed = container.Q<VisualElement>("kill-feed");
+        spectateBar = container.Q<VisualElement>("spectate-bar");
+        spectateName = container.Q<Label>("spectate-name");
+        heroPill = container.Q<VisualElement>("hero-pill");
         heroDot = container.Q<VisualElement>("hero-dot");
         heroName = container.Q<Label>("hero-name");
         heroHp = container.Q<Label>("hero-hp");
@@ -37,6 +49,9 @@ public class BattleHudView
 
         superBtn.clicked += () => SuperClicked?.Invoke();
         container.Q<Button>("finish-btn").clicked += () => EndMatchClicked?.Invoke();
+        container.Q<Button>("spectate-leave-btn").clicked += () => LeaveSpectateClicked?.Invoke();
+
+        SetSpectating(false, null);
         SetVisible(false);
     }
 
@@ -45,7 +60,55 @@ public class BattleHudView
         root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
-    public void SetHero(UIDevCatalog.HeroOption hero, int currentHp)
+    public void SetSpectating(bool active, string targetName)
+    {
+        spectateBar.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
+        heroPill.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
+        superBtn.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
+        if (active && !string.IsNullOrEmpty(targetName))
+            spectateName.text = targetName;
+    }
+
+    public void AddKill(string killerText, Color killerColor, string victimText, Color victimColor)
+    {
+        if (killFeed == null) return;
+
+        var row = new VisualElement();
+        row.AddToClassList("kill-feed__item");
+        row.pickingMode = PickingMode.Ignore;
+
+        var killerLabel = new Label(killerText);
+        killerLabel.AddToClassList("kill-feed__name");
+        killerLabel.style.color = killerColor;
+
+        var arrow = new Label("\u2192");
+        arrow.AddToClassList("kill-feed__arrow");
+
+        var victimLabel = new Label(victimText);
+        victimLabel.AddToClassList("kill-feed__name");
+        victimLabel.style.color = victimColor;
+
+        row.Add(killerLabel);
+        row.Add(arrow);
+        row.Add(victimLabel);
+
+        killFeed.Insert(0, row);
+        while (killFeed.childCount > MaxKillFeedItems)
+            killFeed.RemoveAt(killFeed.childCount - 1);
+
+        root.schedule.Execute(() =>
+        {
+            if (row.parent == killFeed)
+                killFeed.Remove(row);
+        }).StartingIn(KillFeedDurationMs);
+    }
+
+    public void ClearKillFeed()
+    {
+        killFeed?.Clear();
+    }
+
+    public void SetHero(UiModels.HeroOption hero, int currentHp)
     {
         if (hero == null) return;
         heroDot.style.backgroundColor = hero.color;

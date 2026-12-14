@@ -24,6 +24,8 @@ public class MatchController : MonoBehaviour
     public EndReason Reason { get; private set; }
     public int WinnerTeam { get; private set; }
     public float TimeLeft { get; private set; }
+    public int CountdownNumber => Mathf.CeilToInt(countdownLeft);
+    public bool FightBannerActive => fightTimer > 0f && Current == State.Playing;
 
     GameModeConfig config;
     MapManager map;
@@ -172,6 +174,7 @@ public class MatchController : MonoBehaviour
 
     void OnGUI()
     {
+        if (BattleUI.IsActive) return;
         if (config == null || kills == null) return;
 
         EnsureStyles();

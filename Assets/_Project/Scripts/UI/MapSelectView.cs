@@ -8,12 +8,12 @@ public class MapSelectView
     readonly VisualElement root;
     readonly VisualElement grid;
     readonly List<VisualElement> cards = new List<VisualElement>();
-    readonly UIDevCatalog.MapOption[] maps;
+    readonly UiModels.MapOption[] maps;
 
     public event Action BackClicked;
     public event Action<int> MapSelected;
 
-    public MapSelectView(VisualElement container, UIDevCatalog.MapOption[] mapList)
+    public MapSelectView(VisualElement container, UiModels.MapOption[] mapList)
     {
         maps = mapList;
         root = container.Q<VisualElement>("root");
@@ -49,7 +49,7 @@ public class MapSelectView
         for (int i = 0; i < maps.Length; i++)
         {
             int index = i;
-            UIDevCatalog.MapOption map = maps[i];
+            UiModels.MapOption map = maps[i];
 
             var card = new Button(() => MapSelected?.Invoke(index));
             card.AddToClassList("map-card");

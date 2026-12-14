@@ -10,6 +10,7 @@ public class CameraFollow : MonoBehaviour
     [Header("View")]
     [Range(30f, 85f)] public float pitch = 55f;
     public float distance = 9f;
+    public float spectatorDistanceBonus = 4.5f;
     public float fieldOfView = 40f;
     public float smoothTime = 0.12f;
 
@@ -31,6 +32,25 @@ public class CameraFollow : MonoBehaviour
     float searchTimer;
     float noTargetTime;
     bool warned;
+    float activeDistance;
+    float distanceVelocity;
+
+    public bool Spectating { get; private set; }
+
+    public void SetSpectateTarget(Transform newTarget)
+    {
+        Spectating = true;
+        target = newTarget;
+        lastTarget = newTarget;
+    }
+
+    public void ClearSpectate()
+    {
+        Spectating = false;
+        target = null;
+        lastTarget = null;
+        hasFocus = false;
+    }
 
     void Awake()
     {
@@ -52,7 +72,7 @@ public class CameraFollow : MonoBehaviour
         if (target != lastTarget)
         {
             lastTarget = target;
-            hasFocus = false;
+            if (!Spectating) hasFocus = false;
 
             if (target != null)
             {
@@ -78,7 +98,7 @@ public class CameraFollow : MonoBehaviour
         if (target != null)
         {
             desired = ClampFocus(target.position);
-            currentDistance = distance;
+            currentDistance = Spectating ? distance + spectatorDistanceBonus : distance;
         }
         else if (overviewWithoutTarget)
         {
@@ -94,14 +114,17 @@ public class CameraFollow : MonoBehaviour
         {
             focus = desired;
             velocity = Vector3.zero;
+            activeDistance = currentDistance;
+            distanceVelocity = 0f;
             hasFocus = true;
         }
         else
         {
             focus = Vector3.SmoothDamp(focus, desired, ref velocity, smoothTime);
+            activeDistance = Mathf.SmoothDamp(activeDistance, currentDistance, ref distanceVelocity, smoothTime * 2f);
         }
 
-        Apply(currentDistance);
+        Apply(activeDistance);
     }
 
     void Apply(float currentDistance)

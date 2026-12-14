@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 public class HeroSelectView
 {
     const float MaxHealth = 6000f;
-    const float MaxWalkSpeed = 5.5f;
+    const float MaxWalkSpeed = 2.8f;
     const float MaxDamage = 1300f;
     const float MaxRange = 16f;
     const float MaxStamina = 100f;
@@ -32,14 +32,14 @@ public class HeroSelectView
 
     readonly List<VisualElement> cards = new List<VisualElement>();
 
-    UIDevCatalog.HeroOption[] heroes;
+    UiModels.HeroOption[] heroes;
     int selectedIndex;
     int previewIndex;
 
     public event Action BackClicked;
     public event Action<int> HeroSelected;
 
-    public HeroSelectView(VisualElement container, UIDevCatalog.HeroOption[] heroList)
+    public HeroSelectView(VisualElement container, UiModels.HeroOption[] heroList)
     {
         heroes = heroList;
         root = container.Q<VisualElement>("root");
@@ -89,7 +89,7 @@ public class HeroSelectView
         for (int i = 0; i < heroes.Length; i++)
         {
             int index = i;
-            UIDevCatalog.HeroOption hero = heroes[i];
+            UiModels.HeroOption hero = heroes[i];
 
             var card = new Button(() => Preview(index));
             card.AddToClassList("hero-card");
@@ -115,7 +115,7 @@ public class HeroSelectView
     void Preview(int index)
     {
         previewIndex = index;
-        UIDevCatalog.HeroOption hero = heroes[index];
+        UiModels.HeroOption hero = heroes[index];
 
         for (int i = 0; i < cards.Count; i++)
         {

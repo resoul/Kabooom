@@ -57,6 +57,7 @@ public class BotBrain : MonoBehaviour
 
     void Start()
     {
+        agent.speed = moveSpeed;
         health = GetComponent<Health>();
         shooter = GetComponent<Shooter>();
     }
@@ -241,12 +242,13 @@ public class BotBrain : MonoBehaviour
 
     void TryAttack(Vector3 toTarget, float distance)
     {
-        if (shooter == null || !shooter.Ready) return;
+        if (shooter == null) return;
         if (distance > shooter.range) return;
         if (!shooter.HasLineOfFire(target)) return;
 
         Quaternion error = Quaternion.Euler(0f, Random.Range(-aimErrorDegrees, aimErrorDegrees), 0f);
-        shooter.TryShoot(error * toTarget);
+        if (shooter.SuperReady) shooter.TryUseSuper(error * toTarget);
+        else if (shooter.Ready) shooter.TryShoot(error * toTarget);
     }
 
     bool EnsureAgent()

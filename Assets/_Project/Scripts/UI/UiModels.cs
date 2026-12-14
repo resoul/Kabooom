@@ -1,0 +1,76 @@
+using UnityEngine;
+
+public static class UiModels
+{
+    public sealed class HeroOption
+    {
+        public string name;
+        public string role;
+        public string combatType;
+        public string description;
+        public string weaponSummary;
+        public Color color;
+        public int health;
+        public float walkSpeed;
+        public int damage;
+        public float range;
+        public int staminaValue;
+        public string staminaLabel;
+
+        public static HeroOption From(HeroDefinition hero)
+        {
+            if (hero == null) return null;
+
+            string combat = hero.combatType == CombatType.Melee ? "MELEE" : "RANGED";
+            int staminaScore = Mathf.Clamp(hero.staminaSlots * 20, 20, 100);
+            string regenTag = hero.staminaRegenSeconds <= 1.2f ? "Fast regen"
+                : hero.staminaRegenSeconds <= 1.7f ? "Medium regen"
+                : "Slow regen";
+            string unit = hero.combatType == CombatType.Melee ? "strikes" : "shots";
+
+            return new HeroOption
+            {
+                name = hero.heroName.ToUpperInvariant(),
+                role = hero.role.ToUpperInvariant(),
+                combatType = combat,
+                description = hero.description,
+                weaponSummary = combat + " \u2022 " + hero.fireCooldown.ToString("0.00") + "s cooldown",
+                color = hero.accentColor,
+                health = hero.maxHp,
+                walkSpeed = hero.walkSpeed,
+                damage = hero.damage,
+                range = hero.range,
+                staminaValue = staminaScore,
+                staminaLabel = hero.staminaSlots + " " + unit + " \u2022 " + regenTag
+            };
+        }
+    }
+
+    public sealed class MapOption
+    {
+        public string modeTag;
+        public string modeLabel;
+        public string name;
+        public int players;
+        public string description;
+
+        public static MapOption From(MapDefinition map, GameModeConfig mode)
+        {
+            if (map == null || mode == null) return null;
+
+            bool isTeam = mode.modeType == GameModeType.TeamMatch;
+            int playerCount = isTeam ? mode.teamCount * mode.playersPerTeam : mode.freeForAllPlayers;
+
+            return new MapOption
+            {
+                modeTag = isTeam ? "3v3" : "FFA",
+                modeLabel = isTeam ? "Team Match" : "Free For All",
+                name = map.name,
+                players = playerCount,
+                description = isTeam
+                    ? "Team battle \u2022 First to " + mode.killsToWin + " kills"
+                    : "Survival arena with shrinking gas zone"
+            };
+        }
+    }
+}

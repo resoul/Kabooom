@@ -31,6 +31,12 @@ public class GameModeConfig : ScriptableObject
     [Tooltip("Index of the human-controlled fighter in spawn order. -1 = everyone is a bot.")]
     public int humanIndex = 0;
 
+    [Header("Heroes")]
+    [Tooltip("Optional hero assigned to the human player. Defaults to the first hero in Heroes.")]
+    public HeroDefinition humanHero;
+    [Tooltip("Pool of heroes used for bots (and fallback for human).")]
+    public HeroDefinition[] heroes;
+
     [Header("Player")]
     public GameObject playerPrefab;
     public float playerHeight = 0.85f;

@@ -16,7 +16,7 @@ public class PlayerSpawner : MonoBehaviour
 
     void Start()
     {
-        if (spawnOnStart && !MapManager.Loading) SpawnPlayers();
+        if (spawnOnStart && !MapManager.Loading && !BattleUI.IsActive) SpawnPlayers();
     }
 
     [ContextMenu("Spawn Players")]
@@ -87,41 +87,76 @@ public class PlayerSpawner : MonoBehaviour
 
     void Spawn(Transform parent, SpawnPoint point, int teamId, int totalTeams, int index)
     {
-        GameObject player = config.playerPrefab != null
-            ? Instantiate(config.playerPrefab, point.transform.position, point.transform.rotation, parent)
-            : CreateDefaultPlayer(parent, point.transform.position);
-
         bool human = index == config.humanIndex;
-        player.name = (human ? "Human_T" : "Bot_T") + teamId + "_" + index;
+        HeroDefinition hero = PickHero(human);
+        float height = hero != null ? hero.playerHeight : config.playerHeight;
+        float radius = hero != null ? hero.playerRadius : config.playerRadius;
 
-        EnsureController(player);
+        GameObject prefab = hero != null && hero.visualPrefab != null ? hero.visualPrefab : config.playerPrefab;
+        GameObject player = prefab != null
+            ? Instantiate(prefab, point.transform.position, point.transform.rotation, parent)
+            : CreateDefaultPlayer(parent, point.transform.position, height, radius);
+
+        string heroTag = hero != null ? hero.heroName + "_" : "";
+        player.name = (human ? "Human_" : "Bot_") + heroTag + "T" + teamId + "_" + index;
+
+        EnsureController(player, height, radius);
 
         var identity = player.GetComponent<PlayerIdentity>();
         if (identity == null) identity = player.AddComponent<PlayerIdentity>();
         identity.teamId = teamId;
         identity.slot = point.slot;
         identity.isBot = !human;
+        identity.hero = hero;
 
         Health health = player.GetComponent<Health>();
         if (health == null) health = player.AddComponent<Health>();
         health.respawnOnDeath = config.modeType == GameModeType.TeamMatch;
+        if (hero != null) health.maxHp = hero.maxHp;
 
         Color color = config.GetColor(teamId, totalTeams);
 
         Shooter shooter = player.GetComponent<Shooter>();
         if (shooter == null) shooter = player.AddComponent<Shooter>();
         shooter.bulletColor = color;
-        shooter.muzzleHeight = config.playerHeight * 0.6f;
+        shooter.muzzleHeight = height * 0.6f;
+        if (hero != null)
+        {
+            shooter.combatType = hero.combatType;
+            shooter.damage = hero.damage;
+            shooter.range = hero.range;
+            shooter.fireCooldown = hero.fireCooldown;
+            shooter.bulletSpeed = hero.bulletSpeed;
+            shooter.staminaSlots = hero.staminaSlots;
+            shooter.staminaRegenSeconds = hero.staminaRegenSeconds;
+            shooter.superCooldown = hero.superCooldown;
+        }
 
         if (player.GetComponent<GrassStealth>() == null) player.AddComponent<GrassStealth>();
 
-        if (human) SetupHuman(player);
-        else SetupBot(player);
+        if (human) SetupHuman(player, hero);
+        else SetupBot(player, hero);
 
         ApplyColor(player, color);
     }
 
-    void SetupHuman(GameObject player)
+    HeroDefinition PickHero(bool human)
+    {
+        if (human && !string.IsNullOrEmpty(GameSession.SelectedHeroId) && config.heroes != null)
+        {
+            foreach (HeroDefinition candidate in config.heroes)
+            {
+                if (candidate != null && candidate.heroName.Equals(GameSession.SelectedHeroId, System.StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+            }
+        }
+        if (human && config.humanHero != null) return config.humanHero;
+        if (config.heroes == null || config.heroes.Length == 0) return null;
+        if (human) return config.heroes[0];
+        return config.heroes[Random.Range(0, config.heroes.Length)];
+    }
+
+    void SetupHuman(GameObject player, HeroDefinition hero)
     {
         var brain = player.GetComponent<BotBrain>();
         if (brain != null) Dispose(brain);
@@ -130,12 +165,15 @@ public class PlayerSpawner : MonoBehaviour
         if (agent != null) Dispose(agent);
 
         player.tag = PlayerTag;
-        if (player.GetComponent<PlayerController>() == null) player.AddComponent<PlayerController>();
+        var controller = player.GetComponent<PlayerController>();
+        if (controller == null) controller = player.AddComponent<PlayerController>();
+        if (hero != null) controller.moveSpeed = hero.walkSpeed;
+
         if (player.GetComponent<PlayerShooting>() == null) player.AddComponent<PlayerShooting>();
         Human = player.transform;
     }
 
-    void SetupBot(GameObject player)
+    void SetupBot(GameObject player, HeroDefinition hero)
     {
         var controller = player.GetComponent<PlayerController>();
         if (controller != null) Dispose(controller);
@@ -144,27 +182,33 @@ public class PlayerSpawner : MonoBehaviour
         if (shooting != null) Dispose(shooting);
 
         player.tag = "Untagged";
-        if (player.GetComponent<BotBrain>() == null) player.AddComponent<BotBrain>();
+        var brain = player.GetComponent<BotBrain>();
+        if (brain == null) brain = player.AddComponent<BotBrain>();
+        if (hero != null)
+        {
+            brain.moveSpeed = hero.walkSpeed;
+            brain.detectRange = Mathf.Max(12f, hero.range + 2f);
+            brain.stopDistance = hero.combatType == CombatType.Melee
+                ? Mathf.Max(1.2f, hero.range * 0.8f)
+                : Mathf.Clamp(hero.range * 0.65f, 3f, 8f);
+        }
     }
 
-    void EnsureController(GameObject player)
+    void EnsureController(GameObject player, float height, float radius)
     {
         if (player.TryGetComponent(out CharacterController _)) return;
 
         var cc = player.AddComponent<CharacterController>();
-        cc.height = config.playerHeight;
-        cc.radius = config.playerRadius;
-        cc.center = new Vector3(0f, config.playerHeight / 2f, 0f);
+        cc.height = height;
+        cc.radius = radius;
+        cc.center = new Vector3(0f, height / 2f, 0f);
     }
 
-    GameObject CreateDefaultPlayer(Transform parent, Vector3 position)
+    GameObject CreateDefaultPlayer(Transform parent, Vector3 position, float height, float radius)
     {
         var root = new GameObject("Fighter");
         root.transform.SetParent(parent, false);
         root.transform.position = position;
-
-        float height = config.playerHeight;
-        float radius = config.playerRadius;
 
         GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         body.name = "Model";
