@@ -1,7 +1,17 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 
 public static class UiModels
 {
+    public static void SetContainBackground(VisualElement el, StyleBackground bg)
+    {
+        if (el == null) return;
+        el.style.backgroundImage = bg;
+        el.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+        el.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
+        el.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+        el.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
+    }
     public sealed class HeroOption
     {
         public string name;

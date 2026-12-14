@@ -5,7 +5,10 @@
                 <ui:Label text="KABOOOM" class="lobby__logo" />
                 <ui:Label text="WITH BOOMERS" class="lobby__subtitle" />
             </ui:VisualElement>
-            <ui:Button name="heroes-btn" text="HEROES (6)" class="btn btn--secondary" />
+            <ui:VisualElement class="lobby__header-actions">
+                <ui:Button name="settings-btn" text="SETTINGS" class="btn btn--secondary btn--spaced" />
+                <ui:Button name="heroes-btn" text="HEROES (6)" class="btn btn--secondary" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement class="lobby__center">

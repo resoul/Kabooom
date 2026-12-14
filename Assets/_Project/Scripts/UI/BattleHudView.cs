@@ -7,6 +7,105 @@ public class BattleHudView
     const int MaxKillFeedItems = 4;
     const long KillFeedDurationMs = 4000;
 
+    sealed class VirtualStick
+    {
+        const float MaxRadius = 56f;
+        const float DeadZone = 0.16f;
+        const float QuickTapTime = 0.18f;
+
+        readonly VisualElement area;
+        readonly VisualElement knob;
+        readonly Action<Vector2> onMove;
+        readonly Action<Vector2, bool, bool> onRelease;
+
+        int activePointer = -1;
+        float downTime;
+        Vector2 currentVector;
+
+        public VirtualStick(VisualElement area, VisualElement knob,
+            Action<Vector2> onMove, Action<Vector2, bool, bool> onRelease)
+        {
+            this.area = area;
+            this.knob = knob;
+            this.onMove = onMove;
+            this.onRelease = onRelease;
+
+            area.RegisterCallback<PointerDownEvent>(OnDown);
+            area.RegisterCallback<PointerMoveEvent>(OnMove);
+            area.RegisterCallback<PointerUpEvent>(OnUp);
+            area.RegisterCallback<PointerCancelEvent>(OnCancel);
+        }
+
+        void OnDown(PointerDownEvent evt)
+        {
+            if (activePointer != -1) return;
+            activePointer = evt.pointerId;
+            downTime = Time.unscaledTime;
+            area.CapturePointer(activePointer);
+            UpdateFromLocal(evt.localPosition);
+            evt.StopPropagation();
+        }
+
+        void OnMove(PointerMoveEvent evt)
+        {
+            if (evt.pointerId != activePointer) return;
+            UpdateFromLocal(evt.localPosition);
+            evt.StopPropagation();
+        }
+
+        void OnUp(PointerUpEvent evt)
+        {
+            if (evt.pointerId != activePointer) return;
+            Finish(false);
+            evt.StopPropagation();
+        }
+
+        void OnCancel(PointerCancelEvent evt)
+        {
+            if (evt.pointerId != activePointer) return;
+            Finish(true);
+        }
+
+        void UpdateFromLocal(Vector2 localPos)
+        {
+            Vector2 center = area.layout.size * 0.5f;
+            Vector2 delta = localPos - center;
+            float dist = delta.magnitude;
+            Vector2 clamped = dist > MaxRadius ? delta / dist * MaxRadius : delta;
+
+            if (knob != null)
+                knob.style.translate = new Translate(clamped.x, clamped.y);
+
+            Vector2 norm = clamped / MaxRadius;
+            currentVector = new Vector2(norm.x, -norm.y);
+            onMove?.Invoke(currentVector);
+        }
+
+        void Finish(bool forceCancel)
+        {
+            if (activePointer != -1 && area.HasPointerCapture(activePointer))
+                area.ReleasePointer(activePointer);
+            activePointer = -1;
+
+            if (knob != null)
+                knob.style.translate = new Translate(0f, 0f);
+
+            float held = Time.unscaledTime - downTime;
+            float mag = currentVector.magnitude;
+            bool quickTap = !forceCancel && held < QuickTapTime && mag < 0.28f;
+            bool cancelled = forceCancel || (!quickTap && mag < DeadZone);
+
+            Vector2 released = currentVector;
+            currentVector = Vector2.zero;
+            onRelease?.Invoke(released, quickTap, cancelled);
+        }
+
+        public void Reset()
+        {
+            Finish(true);
+        }
+    }
+
     readonly VisualElement root;
     readonly Label scoreBlue;
     readonly Label scoreRed;
@@ -16,6 +115,9 @@ public class BattleHudView
     readonly VisualElement killFeed;
     readonly VisualElement spectateBar;
     readonly Label spectateName;
+    readonly VisualElement touchControls;
+    readonly VisualElement moveArea;
+    readonly VisualElement atkArea;
     readonly VisualElement heroPill;
     readonly VisualElement heroDot;
     readonly Label heroName;
@@ -24,9 +126,20 @@ public class BattleHudView
     readonly Label superTimer;
     readonly VisualElement superFill;
 
+    readonly VirtualStick moveStick;
+    readonly VirtualStick attackStick;
+    readonly VirtualStick superStick;
+
+    bool touchEnabled;
+
     public event Action SuperClicked;
     public event Action EndMatchClicked;
     public event Action LeaveSpectateClicked;
+    public event Action<Vector2> MoveStickChanged;
+    public event Action<Vector2> AttackStickAiming;
+    public event Action<Vector2, bool, bool> AttackStickReleased;
+    public event Action<Vector2> SuperStickAiming;
+    public event Action<Vector2, bool, bool> SuperStickReleased;
 
     public BattleHudView(VisualElement container)
     {
@@ -39,6 +152,7 @@ public class BattleHudView
         killFeed = container.Q<VisualElement>("kill-feed");
         spectateBar = container.Q<VisualElement>("spectate-bar");
         spectateName = container.Q<Label>("spectate-name");
+        touchControls = container.Q<VisualElement>("touch-controls");
         heroPill = container.Q<VisualElement>("hero-pill");
         heroDot = container.Q<VisualElement>("hero-dot");
         heroName = container.Q<Label>("hero-name");
@@ -47,10 +161,40 @@ public class BattleHudView
         superTimer = container.Q<Label>("super-timer");
         superFill = container.Q<VisualElement>("super-fill");
 
-        superBtn.clicked += () => SuperClicked?.Invoke();
+        var bottomBar = container.Q<VisualElement>(className: "hud__bottom");
+        if (bottomBar != null) bottomBar.pickingMode = PickingMode.Ignore;
+        if (touchControls != null) touchControls.pickingMode = PickingMode.Ignore;
+
+        superBtn.clicked += () =>
+        {
+            if (!touchEnabled) SuperClicked?.Invoke();
+        };
         container.Q<Button>("finish-btn").clicked += () => EndMatchClicked?.Invoke();
         container.Q<Button>("spectate-leave-btn").clicked += () => LeaveSpectateClicked?.Invoke();
 
+        moveArea = container.Q<VisualElement>("move-stick");
+        VisualElement moveKnob = container.Q<VisualElement>("move-knob");
+        if (moveArea != null)
+        {
+            moveStick = new VirtualStick(moveArea, moveKnob,
+                v => MoveStickChanged?.Invoke(v),
+                (_, __, ___) => MoveStickChanged?.Invoke(Vector2.zero));
+        }
+
+        atkArea = container.Q<VisualElement>("attack-stick");
+        VisualElement atkKnob = container.Q<VisualElement>("attack-knob");
+        if (atkArea != null)
+        {
+            attackStick = new VirtualStick(atkArea, atkKnob,
+                v => AttackStickAiming?.Invoke(v),
+                (v, tap, cancel) => AttackStickReleased?.Invoke(v, tap, cancel));
+        }
+
+        superStick = new VirtualStick(superBtn, null,
+            v => { if (touchEnabled) SuperStickAiming?.Invoke(v); },
+            (v, tap, cancel) => { if (touchEnabled) SuperStickReleased?.Invoke(v, tap, cancel); });
+
+        SetTouchControlsVisible(false);
         SetSpectating(false, null);
         SetVisible(false);
     }
@@ -58,6 +202,59 @@ public class BattleHudView
     public void SetVisible(bool visible)
     {
         root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!visible)
+        {
+            moveStick?.Reset();
+            attackStick?.Reset();
+            superStick?.Reset();
+        }
+    }
+
+    public void SetTouchControlsVisible(bool visible)
+    {
+        touchEnabled = visible;
+        if (touchControls != null)
+            touchControls.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+
+        if (visible) root.AddToClassList("hud--touch");
+        else root.RemoveFromClassList("hud--touch");
+    }
+
+    public void ApplyTouchLayout(Vector2 moveOffset, Vector2 atkOffset, Vector2 superOffset, float scale)
+    {
+        float s = Mathf.Clamp(scale, 0.7f, 1.4f);
+        if (moveArea != null)
+        {
+            moveArea.style.translate = new Translate(moveOffset.x, moveOffset.y);
+            moveArea.style.scale = new Scale(new Vector3(s, s, 1f));
+        }
+        if (atkArea != null)
+        {
+            atkArea.style.translate = new Translate(atkOffset.x, atkOffset.y);
+            atkArea.style.scale = new Scale(new Vector3(s, s, 1f));
+        }
+        if (superBtn != null)
+        {
+            if (touchEnabled)
+            {
+                superBtn.style.translate = new Translate(superOffset.x, superOffset.y);
+                superBtn.style.scale = new Scale(new Vector3(s, s, 1f));
+            }
+            else
+            {
+                superBtn.style.translate = new Translate(0f, 0f);
+                superBtn.style.scale = new Scale(Vector3.one);
+            }
+        }
+    }
+
+    public void ApplySafeArea(Rect safeArea)
+    {
+        if (Screen.width <= 0 || Screen.height <= 0) return;
+        float left = safeArea.xMin / Screen.width * 100f;
+        float right = (Screen.width - safeArea.xMax) / Screen.width * 100f;
+        root.style.paddingLeft = Mathf.Max(48f, left * 12f);
+        root.style.paddingRight = Mathf.Max(48f, right * 12f);
     }
 
     public void SetSpectating(bool active, string targetName)
@@ -65,6 +262,8 @@ public class BattleHudView
         spectateBar.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
         heroPill.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
         superBtn.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
+        if (touchControls != null)
+            touchControls.style.display = !active && touchEnabled ? DisplayStyle.Flex : DisplayStyle.None;
         if (active && !string.IsNullOrEmpty(targetName))
             spectateName.text = targetName;
     }
@@ -113,8 +312,7 @@ public class BattleHudView
         if (hero == null) return;
         if (hero.portrait != null)
         {
-            heroDot.style.backgroundImage = new StyleBackground(hero.portrait);
-            heroDot.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            UiModels.SetContainBackground(heroDot, new StyleBackground(hero.portrait));
             heroDot.style.backgroundColor = Color.clear;
             heroDot.style.borderTopWidth = 0;
             heroDot.style.borderRightWidth = 0;

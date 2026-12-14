@@ -17,6 +17,7 @@ public class LobbyView
 
     public event Action OpenHeroesClicked;
     public event Action OpenMapsClicked;
+    public event Action OpenSettingsClicked;
     public event Action PlayClicked;
 
     public LobbyView(VisualElement container)
@@ -33,6 +34,7 @@ public class LobbyView
         mapMeta = container.Q<Label>("map-meta");
 
         heroesBtn.clicked += () => OpenHeroesClicked?.Invoke();
+        container.Q<Button>("settings-btn").clicked += () => OpenSettingsClicked?.Invoke();
         container.Q<Button>("change-hero-btn").clicked += () => OpenHeroesClicked?.Invoke();
         container.Q<Button>("map-btn").clicked += () => OpenMapsClicked?.Invoke();
         container.Q<Button>("play-btn").clicked += () => PlayClicked?.Invoke();
@@ -54,8 +56,7 @@ public class LobbyView
         if (heroAvatar == null) return;
         if (rt != null)
         {
-            heroAvatar.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
-            heroAvatar.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            UiModels.SetContainBackground(heroAvatar, new StyleBackground(Background.FromRenderTexture(rt)));
             heroCapsule.style.display = DisplayStyle.None;
         }
         else

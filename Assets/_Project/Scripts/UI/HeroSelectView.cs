@@ -100,8 +100,7 @@ public class HeroSelectView
             {
                 var portrait = new VisualElement();
                 portrait.AddToClassList("hero-card__portrait");
-                portrait.style.backgroundImage = new StyleBackground(hero.portrait);
-                portrait.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+                UiModels.SetContainBackground(portrait, new StyleBackground(hero.portrait));
                 card.Add(portrait);
             }
             else
@@ -138,8 +137,7 @@ public class HeroSelectView
 
         if (hero.portrait != null)
         {
-            detailAvatar.style.backgroundImage = new StyleBackground(hero.portrait);
-            detailAvatar.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            UiModels.SetContainBackground(detailAvatar, new StyleBackground(hero.portrait));
             detailCapsule.style.display = DisplayStyle.None;
         }
         else

@@ -126,6 +126,10 @@
 }
 
 .hud__bottom {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    bottom: 42px;
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
@@ -315,4 +319,88 @@
 .spectate-bar__btn:hover {
     background-color: rgb(46, 52, 70);
     border-color: rgba(250, 176, 127, 0.7);
+}
+
+.touch-controls {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.stick {
+    position: absolute;
+    width: 176px;
+    height: 176px;
+    border-radius: 88px;
+    background-color: rgba(18, 20, 28, 0.45);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.22);
+    align-items: center;
+    justify-content: center;
+}
+
+.stick--move {
+    left: 48px;
+    bottom: 48px;
+}
+
+.stick--attack {
+    right: 48px;
+    bottom: 48px;
+    border-color: rgba(250, 176, 127, 0.55);
+}
+
+.stick__ring {
+    position: absolute;
+    width: 112px;
+    height: 112px;
+    border-radius: 56px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.stick__ring--attack {
+    border-color: rgba(250, 176, 127, 0.25);
+}
+
+.stick__label {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.5);
+    -unity-font-style: bold;
+}
+
+.stick__knob {
+    position: absolute;
+    width: 72px;
+    height: 72px;
+    border-radius: 36px;
+    background-color: rgba(255, 255, 255, 0.35);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.65);
+}
+
+.stick__knob--attack {
+    background-color: rgba(250, 176, 127, 0.45);
+    border-color: rgb(250, 176, 127);
+}
+
+.hud--touch .hud__bottom {
+    top: 28px;
+    bottom: 28px;
+}
+
+.hud--touch .hud__hero-pill {
+    align-self: flex-start;
+}
+
+.hud--touch .super-btn {
+    position: absolute;
+    right: 204px;
+    bottom: 24px;
+    width: 118px;
+    height: 118px;
+    border-radius: 59px;
 }

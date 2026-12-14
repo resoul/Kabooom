@@ -32,6 +32,37 @@ public class AreaSuperBarrage : MonoBehaviour
     float elapsed;
     Material zoneMat;
 
+    static Material fallbackLitMaterial;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        fallbackLitMaterial = null;
+    }
+
+    static Material GetUrpMaterial(Material source)
+    {
+        Material baseMat = MapManager.SharedBaseMaterial;
+        if (baseMat == null)
+        {
+            if (fallbackLitMaterial == null)
+                fallbackLitMaterial = MapBuilder.CreateMaterial(null, Color.white, "BarrageLit");
+            baseMat = fallbackLitMaterial;
+        }
+
+        if (source != null && source.shader != null &&
+            source.shader.name.Contains("Universal Render Pipeline"))
+            return source;
+
+        var mat = new Material(baseMat);
+        if (source != null)
+        {
+            if (source.mainTexture != null) mat.SetTexture("_BaseMap", source.mainTexture);
+            mat.SetColor("_BaseColor", source.HasProperty("_Color") ? source.color : new Color(0.22f, 0.22f, 0.26f));
+        }
+        return mat;
+    }
+
     public static void Spawn(Vector3 targetCenter, float radius, float duration, int volleyCount,
         int totalDamage, PlayerIdentity attacker, GameObject projectilePrefab, Color color)
     {
@@ -124,6 +155,8 @@ public class AreaSuperBarrage : MonoBehaviour
             visual.transform.localScale = Vector3.one * 0.7f;
             foreach (Collider col in visual.GetComponentsInChildren<Collider>(true))
                 Destroy(col);
+            foreach (Renderer r in visual.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = GetUrpMaterial(r.sharedMaterial);
         }
         else
         {
@@ -132,6 +165,8 @@ public class AreaSuperBarrage : MonoBehaviour
             visual.transform.SetParent(transform, false);
             visual.transform.position = start;
             visual.transform.localScale = Vector3.one * 0.35f;
+            if (MapManager.SharedBaseMaterial != null)
+                visual.GetComponent<Renderer>().sharedMaterial = MapManager.SharedBaseMaterial;
         }
 
         bool isArrow = projectilePrefab != null &&
@@ -176,7 +211,13 @@ public class AreaSuperBarrage : MonoBehaviour
         ring.transform.position = new Vector3(point.x, 0.06f, point.z);
         ring.transform.localScale = new Vector3(1.1f, 0.02f, 1.1f);
         var mr = ring.GetComponent<Renderer>();
-        mr.material.color = new Color(0.22f, 0.22f, 0.25f, 0.6f);
+        if (MapManager.SharedBaseMaterial != null)
+            mr.sharedMaterial = MapManager.SharedBaseMaterial;
+        var block = new MaterialPropertyBlock();
+        Color ringColor = new Color(0.22f, 0.22f, 0.25f, 0.6f);
+        block.SetColor("_BaseColor", ringColor);
+        block.SetColor("_Color", ringColor);
+        mr.SetPropertyBlock(block);
         Destroy(ring, 0.16f);
     }
 
@@ -206,7 +247,7 @@ public class AreaSuperBarrage : MonoBehaviour
         disc.AddComponent<MeshFilter>().sharedMesh = mesh;
 
         var mr = disc.AddComponent<MeshRenderer>();
-        zoneMat = MapBuilder.CreateMaterial(null, new Color(accentColor.r, accentColor.g, accentColor.b, 0.28f), "SuperZone");
+        zoneMat = MapBuilder.CreateMaterial(MapManager.SharedBaseMaterial, new Color(accentColor.r, accentColor.g, accentColor.b, 0.28f), "SuperZone");
         zoneMat.SetFloat("_Surface", 1f);
         zoneMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         zoneMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);

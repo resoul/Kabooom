@@ -37,6 +37,19 @@
             <ui:Button name="spectate-leave-btn" text="LEAVE" class="spectate-bar__btn" />
         </ui:VisualElement>
 
+        <ui:VisualElement name="touch-controls" class="touch-controls">
+            <ui:VisualElement name="move-stick" class="stick stick--move">
+                <ui:VisualElement class="stick__ring" />
+                <ui:VisualElement name="move-knob" class="stick__knob" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="attack-stick" class="stick stick--attack">
+                <ui:VisualElement class="stick__ring stick__ring--attack" />
+                <ui:Label text="ATK" class="stick__label" />
+                <ui:VisualElement name="attack-knob" class="stick__knob stick__knob--attack" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
         <ui:VisualElement class="hud__bottom">
             <ui:VisualElement name="hero-pill" class="hud__hero-pill">
                 <ui:VisualElement name="hero-dot" class="hud__hero-dot" />

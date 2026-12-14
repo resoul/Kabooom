@@ -327,7 +327,7 @@ public class Shooter : MonoBehaviour
     {
         if (slashMaterial != null) return slashMaterial;
 
-        slashMaterial = MapBuilder.CreateMaterial(null, new Color(1f, 1f, 1f, 0.45f), "MeleeSlash");
+        slashMaterial = MapBuilder.CreateMaterial(MapManager.SharedBaseMaterial, new Color(1f, 1f, 1f, 0.45f), "MeleeSlash");
         slashMaterial.SetFloat("_Surface", 1f);
         slashMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         slashMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);

@@ -1,0 +1,240 @@
+.settings {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(18, 20, 28);
+}
+
+.settings__main {
+    flex-grow: 1;
+    padding: 36px 56px 48px 56px;
+}
+
+.settings__header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+}
+
+.settings__close {
+    background-color: rgb(32, 36, 50);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    color: rgb(255, 255, 255);
+    font-size: 15px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    padding: 12px 24px;
+}
+
+.settings__close:hover {
+    background-color: rgb(42, 47, 64);
+    border-color: rgba(250, 176, 127, 0.6);
+}
+
+.settings__title {
+    font-size: 28px;
+    letter-spacing: 5px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.settings__spacer {
+    width: 96px;
+}
+
+.settings__columns {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings__card {
+    width: 560px;
+    background-color: rgb(26, 29, 40);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 26px 36px;
+    margin-left: 16px;
+    margin-right: 16px;
+}
+
+.settings__section {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: rgb(250, 176, 127);
+    -unity-font-style: bold;
+    margin-bottom: 12px;
+}
+
+.settings__row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    border-bottom-width: 1px;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.settings__row--last {
+    border-bottom-width: 0;
+}
+
+.settings__label-group {
+    flex-direction: row;
+    align-items: center;
+}
+
+.settings__label {
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.88);
+    -unity-font-style: bold;
+}
+
+.settings__value {
+    font-size: 14px;
+    color: rgb(250, 176, 127);
+    -unity-font-style: bold;
+    margin-left: 12px;
+}
+
+.settings__slider {
+    width: 200px;
+}
+
+.settings__toggle {
+    margin: 0;
+}
+
+.settings__action-btn {
+    margin-top: 18px;
+    background-color: rgba(250, 176, 127, 0.16);
+    border-width: 1px;
+    border-color: rgba(250, 176, 127, 0.6);
+    border-radius: 12px;
+    color: rgb(250, 176, 127);
+    font-size: 15px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    padding: 14px;
+}
+
+.settings__action-btn:hover {
+    background-color: rgba(250, 176, 127, 0.28);
+}
+
+.bind-btn {
+    min-width: 140px;
+    background-color: rgb(34, 38, 52);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    color: rgb(255, 255, 255);
+    font-size: 14px;
+    letter-spacing: 1px;
+    -unity-font-style: bold;
+    padding: 8px 16px;
+}
+
+.bind-btn:hover {
+    border-color: rgba(250, 176, 127, 0.7);
+}
+
+.bind-btn--waiting {
+    border-color: rgb(250, 176, 127);
+    background-color: rgba(250, 176, 127, 0.2);
+    color: rgb(250, 176, 127);
+}
+
+.layout-editor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(12, 14, 20, 0.96);
+}
+
+.layout-editor__bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 48px;
+}
+
+.layout-editor__hint {
+    font-size: 18px;
+    letter-spacing: 3px;
+    color: rgba(255, 255, 255, 0.85);
+    -unity-font-style: bold;
+}
+
+.layout-editor__actions {
+    flex-direction: row;
+    align-items: center;
+}
+
+.layout-editor__btn {
+    margin-right: 12px;
+}
+
+.layout-editor__done {
+    background-color: rgb(250, 176, 127);
+    border-width: 0;
+    border-radius: 10px;
+    color: rgb(18, 20, 28);
+    font-size: 15px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    padding: 12px 28px;
+}
+
+.edit-stick {
+    position: absolute;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.55);
+}
+
+.edit-stick--move {
+    left: 48px;
+    bottom: 48px;
+    width: 176px;
+    height: 176px;
+    border-radius: 88px;
+}
+
+.edit-stick--atk {
+    right: 48px;
+    bottom: 48px;
+    width: 176px;
+    height: 176px;
+    border-radius: 88px;
+    border-color: rgb(250, 176, 127);
+}
+
+.edit-stick--super {
+    right: 252px;
+    bottom: 52px;
+    width: 118px;
+    height: 118px;
+    border-radius: 59px;
+    border-color: rgb(245, 200, 90);
+}
+
+.edit-stick__label {
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}

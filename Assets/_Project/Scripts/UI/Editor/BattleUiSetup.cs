@@ -11,6 +11,8 @@ public static class BattleUiSetup
     const string HeroesFolder = "Assets/_Project/Configs/Heroes";
     const string ConfigsFolder = "Assets/_Project/Configs";
     const string MapsFolder = "Assets/Maps";
+    const string MaterialsFolder = "Assets/_Project/Materials";
+    const string AudioFolder = "Assets/_Project/Audio";
 
     [MenuItem("Tools/UI/Setup Battle UI")]
     public static void SetupBattleUi()
@@ -36,14 +38,69 @@ public static class BattleUiSetup
         battleUi.matchResultStyle = LoadStyle("MatchResult/MatchResultView.uss");
         battleUi.loadingTree = LoadTree("Loading/LoadingView.uxml");
         battleUi.loadingStyle = LoadStyle("Loading/LoadingView.uss");
+        battleUi.settingsTree = LoadTree("Settings/SettingsView.uxml");
+        battleUi.settingsStyle = LoadStyle("Settings/SettingsView.uss");
 
         battleUi.heroes = LoadHeroes();
         battleUi.maps = LoadMaps();
+        battleUi.menuMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/lobby.mp3");
+
+        EnsureMapMaterials();
 
         EditorUtility.SetDirty(uiObject);
         EditorSceneManager.MarkSceneDirty(uiObject.scene);
         Debug.Log("BattleUiSetup: configured BattleUI with " + battleUi.heroes.Length + " heroes and "
             + battleUi.maps.Length + " maps. Save the scene (Cmd+S) and press Play.");
+    }
+
+    static void EnsureMapMaterials()
+    {
+        var mapManager = Object.FindAnyObjectByType<MapManager>();
+        if (mapManager == null) return;
+
+        Directory.CreateDirectory(MaterialsFolder);
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Standard");
+        if (lit == null) return;
+
+        if (mapManager.baseMaterial == null)
+        {
+            string path = MaterialsFolder + "/BaseLit.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(lit) { name = "BaseLit" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mapManager.baseMaterial = mat;
+        }
+
+        if (mapManager.grassFadeMaterial == null)
+        {
+            string path = MaterialsFolder + "/GrassFade.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(lit) { name = "GrassFade" };
+                mat.SetFloat("_Surface", 1f);
+                mat.SetFloat("_Blend", 0f);
+                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetInt("_ZWrite", 0);
+                mat.renderQueue = 3000;
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mapManager.grassFadeMaterial = mat;
+        }
+
+        if (mapManager.floorTexture == null)
+        {
+            var groundTex = AssetDatabase.LoadAssetAtPath<Texture2D>(MaterialsFolder + "/ground.jpeg");
+            if (groundTex != null) mapManager.floorTexture = groundTex;
+        }
+
+        EditorUtility.SetDirty(mapManager);
     }
 
     static PanelSettings EnsurePanelSettings()

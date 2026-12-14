@@ -58,7 +58,8 @@ public class PlayerShooting : MonoBehaviour
 
         if (keyboard != null)
         {
-            if (keyboard.qKey.wasPressedThisFrame && shooter.SuperReady)
+            Key superKey = GameSettings.KeySuper;
+            if (keyboard[superKey].wasPressedThisFrame && shooter.SuperReady)
             {
                 if (!shooter.isAreaSuper)
                 {
@@ -72,10 +73,13 @@ public class PlayerShooting : MonoBehaviour
                 aiming = false;
             }
 
-            if (superAiming && mouse != null && mouse.rightButton.wasPressedThisFrame)
+            bool cancelPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame)
+                || keyboard.escapeKey.wasPressedThisFrame;
+
+            if (superAiming && cancelPressed)
                 superAimCancelled = true;
 
-            if (superAiming && keyboard.qKey.isPressed)
+            if (superAiming && keyboard[superKey].isPressed)
             {
                 superHoldTime += Time.deltaTime;
                 superTargetPoint = GetClampedMousePoint(mouse);
@@ -93,7 +97,7 @@ public class PlayerShooting : MonoBehaviour
                 }
             }
 
-            if (superAiming && keyboard.qKey.wasReleasedThisFrame)
+            if (superAiming && keyboard[superKey].wasReleasedThisFrame)
             {
                 bool cancelled = superAimCancelled;
                 bool quickTap = superHoldTime < QuickTapThreshold;
@@ -113,7 +117,7 @@ public class PlayerShooting : MonoBehaviour
 
         if (superAiming) return;
 
-        if (mouse != null)
+        if (!PlayerInput.UseTouch && mouse != null)
         {
             if (mouse.leftButton.wasPressedThisFrame && !IsPointerOverUi())
             {
@@ -122,7 +126,9 @@ public class PlayerShooting : MonoBehaviour
                 aimHoldTime = 0f;
             }
 
-            if (aiming && mouse.rightButton.wasPressedThisFrame)
+            bool cancelAim = mouse.rightButton.wasPressedThisFrame
+                || (keyboard != null && keyboard.escapeKey.wasPressedThisFrame);
+            if (aiming && cancelAim)
                 aimCancelled = true;
 
             if (aiming && mouse.leftButton.isPressed)
@@ -156,7 +162,7 @@ public class PlayerShooting : MonoBehaviour
             }
         }
 
-        if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+        if (keyboard != null && keyboard[GameSettings.KeyFire].wasPressedThisFrame)
             QuickFire();
     }
 
@@ -164,6 +170,99 @@ public class PlayerShooting : MonoBehaviour
     {
         if (Time.timeScale <= 0f || !shooter.SuperReady) return;
         TriggerSuper(Mouse.current);
+    }
+
+    public void SetTouchAim(Vector2 stick)
+    {
+        if (Time.timeScale <= 0f || (health != null && health.IsDead)) return;
+        if (stick.magnitude < 0.16f)
+        {
+            HideAimIndicator();
+            return;
+        }
+
+        Vector3 dir = StickToWorldDirection(stick);
+        if (dir.sqrMagnitude > 0.001f)
+            ShowAimIndicator(dir.normalized, false);
+    }
+
+    public void ReleaseTouchAim(Vector2 stick, bool quickTap, bool cancelled)
+    {
+        HideAimIndicator();
+        if (cancelled || Time.timeScale <= 0f || (health != null && health.IsDead)) return;
+
+        if (quickTap)
+        {
+            QuickFire();
+            return;
+        }
+
+        Vector3 dir = StickToWorldDirection(stick);
+        if (dir.sqrMagnitude > 0.001f)
+            shooter.TryShoot(dir.normalized);
+    }
+
+    public void SetTouchSuperAim(Vector2 stick)
+    {
+        if (Time.timeScale <= 0f || !shooter.SuperReady || (health != null && health.IsDead)) return;
+        if (stick.magnitude < 0.16f)
+        {
+            SetSuperAimAnim(false);
+            HideAimIndicator();
+            return;
+        }
+
+        Vector3 dir = StickToWorldDirection(stick);
+        if (dir.sqrMagnitude < 0.001f) return;
+        Vector3 norm = dir.normalized;
+
+        if (shooter.isAreaSuper)
+        {
+            Vector3 target = transform.position + norm * (Mathf.Clamp01(stick.magnitude) * shooter.superCastRange);
+            SetSuperAimAnim(true);
+            FacePoint(target);
+            ShowAreaAimIndicator(target, shooter.superAreaRadius);
+        }
+        else
+        {
+            ShowAimIndicator(norm, true);
+        }
+    }
+
+    public void ReleaseTouchSuperAim(Vector2 stick, bool quickTap, bool cancelled)
+    {
+        SetSuperAimAnim(false);
+        HideAimIndicator();
+        if (cancelled || Time.timeScale <= 0f || !shooter.SuperReady || (health != null && health.IsDead)) return;
+
+        if (quickTap)
+        {
+            TriggerSuper(null);
+            return;
+        }
+
+        Vector3 dir = StickToWorldDirection(stick);
+        if (dir.sqrMagnitude < 0.001f) return;
+        Vector3 norm = dir.normalized;
+
+        if (shooter.isAreaSuper)
+        {
+            Vector3 target = transform.position + norm * (Mathf.Clamp01(stick.magnitude) * shooter.superCastRange);
+            shooter.TryUseSuperAt(target);
+        }
+        else
+        {
+            shooter.TryUseSuper(norm);
+        }
+    }
+
+    Vector3 StickToWorldDirection(Vector2 stick)
+    {
+        Vector3 dir = new Vector3(stick.x, 0f, stick.y);
+        if (cam == null) cam = Camera.main;
+        if (cam != null)
+            dir = Quaternion.Euler(0f, cam.transform.eulerAngles.y, 0f) * dir;
+        return dir;
     }
 
     void TriggerSuper(Mouse mouse)
@@ -308,7 +407,7 @@ public class PlayerShooting : MonoBehaviour
         aimObject.AddComponent<MeshFilter>().sharedMesh = aimMesh;
 
         var mr = aimObject.AddComponent<MeshRenderer>();
-        aimMaterial = MapBuilder.CreateMaterial(null, new Color(1f, 1f, 1f, 0.32f), "AimIndicator");
+        aimMaterial = MapBuilder.CreateMaterial(MapManager.SharedBaseMaterial, new Color(1f, 1f, 1f, 0.32f), "AimIndicator");
         aimMaterial.SetFloat("_Surface", 1f);
         aimMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         aimMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);

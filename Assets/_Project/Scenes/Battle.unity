@@ -387,6 +387,8 @@ MonoBehaviour:
     mode: {fileID: 11400000, guid: 258e3f046fde142d3a9efe8d5e49a118, type: 2}
   - map: {fileID: 11400000, guid: 0409be4738a194741a586ae387e40451, type: 2}
     mode: {fileID: 11400000, guid: 258e3f046fde142d3a9efe8d5e49a118, type: 2}
+  menuMusic: {fileID: 8300000, guid: 87ff003267e124966ad5c20c91dff14e, type: 3}
+  menuMusicVolume: 0.55
   lobbyTree: {fileID: 9197481963319205126, guid: b6dc12ad6f9754f238aac77962c1988a, type: 3}
   lobbyStyle: {fileID: 7433441132597879392, guid: b31ea9b8659df400ca308ddcc77f8945, type: 3}
   heroSelectTree: {fileID: 9197481963319205126, guid: da8f1334c2fbc413886d2fd82d3b0eb0, type: 3}
@@ -399,6 +401,8 @@ MonoBehaviour:
   matchResultStyle: {fileID: 7433441132597879392, guid: d96132732111547988222645151c8227, type: 3}
   loadingTree: {fileID: 9197481963319205126, guid: 4cb059b2af03f458e826322e5a5c586a, type: 3}
   loadingStyle: {fileID: 7433441132597879392, guid: f45d8bde41a6d4669b0f8cdc1ce3a7f1, type: 3}
+  settingsTree: {fileID: 9197481963319205126, guid: 7647ce28e35254681a93721d628bc51c, type: 3}
+  settingsStyle: {fileID: 7433441132597879392, guid: 971288ae1309445d48cd6dbd5ca88492, type: 3}
 --- !u!114 &810016624
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -482,8 +486,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MapManager
   config: {fileID: 11400000, guid: 05e7eda386847498e991d79aa0342703, type: 2}
-  baseMaterial: {fileID: 0}
-  grassFadeMaterial: {fileID: 0}
+  baseMaterial: {fileID: 2100000, guid: df2470390a3274c3b863d070eed680a2, type: 2}
+  grassFadeMaterial: {fileID: 2100000, guid: d2b569988bb1a466a8b19cd03d4b53b4, type: 2}
+  floorTexture: {fileID: 2800000, guid: ab3e163f8f5c5427fa1f2c3761770b85, type: 3}
   showLoadingScreen: 1
   minLoadingTime: 0.6
   buildOnAwake: 1

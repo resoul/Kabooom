@@ -76,6 +76,16 @@ public class Bullet : MonoBehaviour
             visual.transform.localScale = Vector3.one * 0.65f;
             foreach (Collider col in visual.GetComponentsInChildren<Collider>(true))
                 Destroy(col);
+            foreach (Renderer rend in visual.GetComponentsInChildren<Renderer>(true))
+            {
+                Material src = rend.sharedMaterial;
+                if (src == null || src.shader == null || !src.shader.name.Contains("Universal Render Pipeline"))
+                {
+                    Material mat = MapBuilder.CreateMaterial(MapManager.SharedBaseMaterial, color, "BulletProp");
+                    if (src != null && src.mainTexture != null) mat.SetTexture("_BaseMap", src.mainTexture);
+                    rend.sharedMaterial = mat;
+                }
+            }
         }
         else
         {
@@ -84,10 +94,14 @@ public class Bullet : MonoBehaviour
             visual.transform.SetParent(go.transform, false);
             visual.transform.localScale = Vector3.one * scale;
 
+            var rend = visual.GetComponent<Renderer>();
+            if (MapManager.SharedBaseMaterial != null)
+                rend.sharedMaterial = MapManager.SharedBaseMaterial;
+
             var block = new MaterialPropertyBlock();
             block.SetColor(BaseColorId, color);
             block.SetColor(ColorId, color);
-            visual.GetComponent<Renderer>().SetPropertyBlock(block);
+            rend.SetPropertyBlock(block);
         }
 
         var bullet = go.AddComponent<Bullet>();

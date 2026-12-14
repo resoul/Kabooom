@@ -44,7 +44,7 @@ public static class MapBuilder
         return new Vector3((col - g.Cols / 2f) * Cell, 0f, (g.Rows / 2f - row) * Cell);
     }
 
-    public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true, Material grassFadeMaterial = null, float grassHeight = DefaultGrassHeight)
+    public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true, Material grassFadeMaterial = null, float grassHeight = DefaultGrassHeight, Texture2D floorTexture = null)
     {
         DestroyOld();
 
@@ -105,7 +105,21 @@ public static class MapBuilder
         }
 
         foreach (var kv in batches)
-            CreateBatchObject(kv.Key, kv.Value, visual, baseMaterial);
+        {
+            GameObject obj = CreateBatchObject(kv.Key, kv.Value, visual, baseMaterial);
+            if (kv.Key == "Floor" && floorTexture != null && obj.TryGetComponent(out Renderer floorRend))
+            {
+                Material floorMat = CreateMaterial(baseMaterial, Color.white, "FloorTextured");
+                floorMat.mainTexture = floorTexture;
+                floorMat.mainTextureScale = new Vector2(W / 5f, H / 5f);
+                if (floorMat.HasProperty("_BaseMap"))
+                {
+                    floorMat.SetTexture("_BaseMap", floorTexture);
+                    floorMat.SetTextureScale("_BaseMap", new Vector2(W / 5f, H / 5f));
+                }
+                floorRend.sharedMaterial = floorMat;
+            }
+        }
 
         if (grassCells.Count > 0)
         {
@@ -267,7 +281,7 @@ public static class MapBuilder
         b.items.Add(new CombineInstance { mesh = mesh, subMeshIndex = 0, transform = m });
     }
 
-    static void CreateBatchObject(string name, Batch b, Transform parent, Material baseMaterial)
+    static GameObject CreateBatchObject(string name, Batch b, Transform parent, Material baseMaterial)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -277,6 +291,7 @@ public static class MapBuilder
 
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         go.AddComponent<MeshRenderer>().sharedMaterial = CreateMaterial(baseMaterial, b.color, name);
+        return go;
     }
 
     public static Material CreateMaterial(Material baseMaterial, Color color, string name)

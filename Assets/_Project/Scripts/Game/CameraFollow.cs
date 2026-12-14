@@ -9,8 +9,9 @@ public class CameraFollow : MonoBehaviour
 
     [Header("View")]
     [Range(30f, 85f)] public float pitch = 55f;
-    public float distance = 9f;
+    public float distance = 11f;
     public float spectatorDistanceBonus = 4.5f;
+    public bool autoFlipYaw;
     public float fieldOfView = 40f;
     public float smoothTime = 0.12f;
 
@@ -59,6 +60,7 @@ public class CameraFollow : MonoBehaviour
     void Awake()
     {
         cam = GetComponent<Camera>();
+        autoFlipYaw = GameSettings.AutoFlipCamera;
     }
 
     void LateUpdate()
@@ -82,7 +84,7 @@ public class CameraFollow : MonoBehaviour
             {
                 if (!Spectating && !yawLocked)
                 {
-                    yaw = target.position.z > 0.5f ? 180f : 0f;
+                    yaw = autoFlipYaw && target.position.z > 0.5f ? 180f : 0f;
                     yawLocked = true;
                 }
                 noTargetTime = 0f;

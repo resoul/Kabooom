@@ -32,6 +32,22 @@ public class Health : MonoBehaviour
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
+    static Material fallbackLitMaterial;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        Killed = null;
+        fallbackLitMaterial = null;
+    }
+
+    static Material GetPrimitiveMaterial()
+    {
+        if (MapManager.SharedBaseMaterial != null) return MapManager.SharedBaseMaterial;
+        if (fallbackLitMaterial == null)
+            fallbackLitMaterial = MapBuilder.CreateMaterial(null, Color.white, "PrimitiveLit");
+        return fallbackLitMaterial;
+    }
 
     void Start()
     {
@@ -166,14 +182,14 @@ public class Health : MonoBehaviour
         bg.transform.SetParent(_hpBarRoot);
         bg.transform.localPosition = Vector3.zero;
         bg.transform.localScale = new Vector3(1.2f, 0.14f, 0.05f);
-        bg.GetComponent<Renderer>().material.color = Color.black;
+        SetPrimitiveColor(bg.GetComponent<Renderer>(), Color.black);
 
         GameObject fill = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(fill.GetComponent<Collider>());
         fill.transform.SetParent(_hpBarRoot);
         fill.transform.localPosition = new Vector3(0f, 0f, -0.02f);
         fill.transform.localScale = new Vector3(1.14f, 0.1f, 0.05f);
-        fill.GetComponent<Renderer>().material.color = ResolveBarColor();
+        SetPrimitiveColor(fill.GetComponent<Renderer>(), ResolveBarColor());
         _hpBarFill = fill.transform;
 
         var textObj = new GameObject("HPText");
@@ -201,14 +217,14 @@ public class Health : MonoBehaviour
         bg.transform.SetParent(_hpBarRoot);
         bg.transform.localPosition = new Vector3(0f, -0.13f, 0f);
         bg.transform.localScale = new Vector3(1.2f, 0.09f, 0.05f);
-        bg.GetComponent<Renderer>().material.color = Color.black;
+        SetPrimitiveColor(bg.GetComponent<Renderer>(), Color.black);
 
         for (int i = 0; i < count; i++)
         {
             GameObject seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(seg.GetComponent<Collider>());
             seg.transform.SetParent(_hpBarRoot);
-            seg.GetComponent<Renderer>().material.color = new Color(0.98f, 0.65f, 0.20f);
+            SetPrimitiveColor(seg.GetComponent<Renderer>(), new Color(0.98f, 0.65f, 0.20f));
             _staminaFills[i] = seg.transform;
         }
     }
@@ -224,10 +240,24 @@ public class Health : MonoBehaviour
         ring.transform.localScale = new Vector3(radius * 3.1f, 0.01f, radius * 3.1f);
 
         _footRingRenderer = ring.GetComponent<Renderer>();
+        _footRingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        _footRingRenderer.sharedMaterial = GetPrimitiveMaterial();
         _ringBlock = new MaterialPropertyBlock();
         _ringBaseColor = ResolveBarColor();
         _ringBaseColor.a = 0.7f;
         SetRingColor(_ringBaseColor);
+    }
+
+    static void SetPrimitiveColor(Renderer rend, Color color)
+    {
+        if (rend == null) return;
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        rend.sharedMaterial = GetPrimitiveMaterial();
+
+        var block = new MaterialPropertyBlock();
+        block.SetColor(BaseColorId, color);
+        block.SetColor(ColorId, color);
+        rend.SetPropertyBlock(block);
     }
 
     void SetRingColor(Color color)

@@ -11,6 +11,9 @@ public class MapManager : MonoBehaviour
     [Tooltip("Optional transparent material for faded grass (URP Lit, Surface = Transparent). Assign it if the fade does not work in a build.")]
     public Material grassFadeMaterial;
 
+    [Tooltip("Optional ground texture tiled across the arena floor.")]
+    public Texture2D floorTexture;
+
     [Tooltip("Show the loading screen while the map is built.")]
     public bool showLoadingScreen = true;
 
@@ -41,13 +44,17 @@ public class MapManager : MonoBehaviour
     static void ResetStatics()
     {
         Loading = false;
+        SharedBaseMaterial = null;
         LoadingStarted = null;
         LoadingProgress = null;
         LoadingFinished = null;
     }
 
+    public static Material SharedBaseMaterial { get; private set; }
+
     void Awake()
     {
+        SharedBaseMaterial = baseMaterial;
         if (!buildOnAwake || BattleUI.IsActive) return;
 
         if (Application.isPlaying)
@@ -172,7 +179,8 @@ public class MapManager : MonoBehaviour
         Report(0.35f, "Building level");
         yield return null;
 
-        MapBuilder.Build(grid, baseMaterial, setupCamera, grassFadeMaterial, config.playerHeight + MapBuilder.GrassHeightMargin);
+        SharedBaseMaterial = baseMaterial;
+        MapBuilder.Build(grid, baseMaterial, setupCamera, grassFadeMaterial, config.playerHeight + MapBuilder.GrassHeightMargin, floorTexture);
 
         Report(0.65f, "Preparing navigation");
         yield return null;

@@ -19,6 +19,10 @@ public class BattleUI : MonoBehaviour
     public HeroDefinition[] heroes;
     public MapEntry[] maps;
 
+    [Header("Audio")]
+    public AudioClip menuMusic;
+    [Range(0f, 1f)] public float menuMusicVolume = 0.55f;
+
     [Header("UI Assets")]
     public VisualTreeAsset lobbyTree;
     public StyleSheet lobbyStyle;
@@ -32,6 +36,8 @@ public class BattleUI : MonoBehaviour
     public StyleSheet matchResultStyle;
     public VisualTreeAsset loadingTree;
     public StyleSheet loadingStyle;
+    public VisualTreeAsset settingsTree;
+    public StyleSheet settingsStyle;
 
     LobbyView lobby;
     HeroSelectView heroSelect;
@@ -39,6 +45,7 @@ public class BattleUI : MonoBehaviour
     BattleHudView hud;
     MatchResultView result;
     LoadingView loading;
+    SettingsView settings;
 
     UiModels.HeroOption[] heroOptions;
     UiModels.MapOption[] mapOptions;
@@ -47,6 +54,7 @@ public class BattleUI : MonoBehaviour
     MatchController match;
     PlayerSpawner spawner;
     HeroPreviewStage previewStage;
+    AudioSource menuAudio;
 
     int selectedHeroIndex;
     int selectedMapIndex;
@@ -102,6 +110,15 @@ public class BattleUI : MonoBehaviour
         spawner = FindAnyObjectByType<PlayerSpawner>();
         previewStage = gameObject.AddComponent<HeroPreviewStage>();
 
+        GameSettings.ApplyAll();
+
+        menuAudio = gameObject.AddComponent<AudioSource>();
+        menuAudio.clip = menuMusic;
+        menuAudio.loop = true;
+        menuAudio.playOnAwake = false;
+        menuAudio.ignoreListenerPause = true;
+        menuAudio.volume = GameSettings.MusicVolume;
+
         BuildOptions();
 
         VisualElement root = doc.rootVisualElement;
@@ -114,6 +131,7 @@ public class BattleUI : MonoBehaviour
         AddStyle(root, battleHudStyle);
         AddStyle(root, matchResultStyle);
         AddStyle(root, loadingStyle);
+        AddStyle(root, settingsStyle);
 
         if (lobbyTree != null)
         {
@@ -121,6 +139,7 @@ public class BattleUI : MonoBehaviour
             lobby.SetHeroCount(heroOptions != null ? heroOptions.Length : 0);
             lobby.OpenHeroesClicked += ShowHeroes;
             lobby.OpenMapsClicked += ShowMaps;
+            lobby.OpenSettingsClicked += ShowSettings;
             lobby.PlayClicked += StartMatch;
         }
 
@@ -154,6 +173,12 @@ public class BattleUI : MonoBehaviour
             hud.SuperClicked += OnSuperClicked;
             hud.EndMatchClicked += ReturnToLobby;
             hud.LeaveSpectateClicked += ReturnToLobby;
+            hud.MoveStickChanged += dir => PlayerInput.Move = dir;
+            hud.AttackStickAiming += dir => GetHumanShooting()?.SetTouchAim(dir);
+            hud.AttackStickReleased += (dir, tap, cancel) => GetHumanShooting()?.ReleaseTouchAim(dir, tap, cancel);
+            hud.SuperStickAiming += dir => GetHumanShooting()?.SetTouchSuperAim(dir);
+            hud.SuperStickReleased += (dir, tap, cancel) => GetHumanShooting()?.ReleaseTouchSuperAim(dir, tap, cancel);
+            ApplyTouchSetting();
         }
 
         if (matchResultTree != null)
@@ -165,6 +190,30 @@ public class BattleUI : MonoBehaviour
 
         if (loadingTree != null)
             loading = new LoadingView(InstantiateFull(root, loadingTree, true));
+
+        if (settingsTree != null)
+        {
+            settings = new SettingsView(InstantiateFull(root, settingsTree, true));
+            settings.CloseClicked += ShowLobby;
+            settings.MusicEnabledChanged += enabled =>
+            {
+                GameSettings.MusicEnabled = enabled;
+                SetMenuMusic(!inBattle);
+            };
+            settings.MusicVolumeChanged += vol =>
+            {
+                GameSettings.MusicVolume = vol;
+                if (menuAudio != null) menuAudio.volume = vol;
+            };
+            settings.MasterVolumeChanged += vol => GameSettings.MasterVolume = vol;
+            settings.AutoFlipChanged += autoFlip =>
+            {
+                GameSettings.AutoFlipCamera = autoFlip;
+                var cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : FindAnyObjectByType<CameraFollow>();
+                if (cam != null) cam.autoFlipYaw = autoFlip;
+            };
+            settings.TouchLayoutChanged += ApplyTouchSetting;
+        }
 
         RefreshLobby();
         ShowLobby();
@@ -217,6 +266,7 @@ public class BattleUI : MonoBehaviour
         mapSelect?.SetVisible(false);
         hud?.SetVisible(false);
         result?.SetVisible(false);
+        settings?.SetVisible(false);
     }
 
     void RefreshLobby()
@@ -246,18 +296,21 @@ public class BattleUI : MonoBehaviour
         HideAllScreens();
         lobby?.SetVisible(true);
         previewStage?.SetActive(true);
+        SetMenuMusic(true);
     }
 
     void ShowHeroes()
     {
         HideAllScreens();
         heroSelect?.Open(selectedHeroIndex);
+        SetMenuMusic(true);
     }
 
     void ShowMaps()
     {
         HideAllScreens();
         mapSelect?.Open(selectedMapIndex);
+        SetMenuMusic(true);
     }
 
     void StartMatch()
@@ -267,9 +320,54 @@ public class BattleUI : MonoBehaviour
         ApplySelectionToConfigs();
         HideAllScreens();
         ResetBattleState();
+        SetMenuMusic(false);
         inBattle = true;
         Time.timeScale = 1f;
         mapManager.NewMatch(mapManager.seed);
+    }
+
+    void ShowSettings()
+    {
+        HideAllScreens();
+        settings?.Open();
+        SetMenuMusic(true);
+    }
+
+    void ApplyTouchSetting()
+    {
+        bool touch = Application.isMobilePlatform;
+        PlayerInput.UseTouch = touch;
+        hud?.SetTouchControlsVisible(touch);
+        if (touch)
+        {
+            hud?.ApplySafeArea(Screen.safeArea);
+            hud?.ApplyTouchLayout(GameSettings.MoveStickOffset, GameSettings.AttackStickOffset,
+                GameSettings.SuperButtonOffset, GameSettings.StickScale);
+        }
+    }
+
+    PlayerShooting GetHumanShooting()
+    {
+        if (spawner != null && spawner.Human != null &&
+            spawner.Human.TryGetComponent(out PlayerShooting shooting))
+            return shooting;
+        return null;
+    }
+
+    void SetMenuMusic(bool active)
+    {
+        if (menuAudio == null || menuMusic == null) return;
+        if (menuAudio.clip != menuMusic) menuAudio.clip = menuMusic;
+        menuAudio.volume = GameSettings.MusicVolume;
+
+        if (active && GameSettings.MusicEnabled)
+        {
+            if (!menuAudio.isPlaying) menuAudio.Play();
+        }
+        else if (menuAudio.isPlaying)
+        {
+            menuAudio.Stop();
+        }
     }
 
     void ReturnToLobby()
@@ -285,6 +383,7 @@ public class BattleUI : MonoBehaviour
         spectating = false;
         humanEliminated = false;
         spectateTarget = null;
+        PlayerInput.Move = Vector2.zero;
         hud?.ClearKillFeed();
         hud?.SetSpectating(false, null);
 
@@ -330,6 +429,9 @@ public class BattleUI : MonoBehaviour
 
     void Update()
     {
+        if (settings != null && settings.IsWaitingForKey)
+            settings.TryPollKeyRebind();
+
         if (!inBattle || MapManager.Loading || hud == null) return;
 
         if (match == null) match = FindAnyObjectByType<MatchController>();
