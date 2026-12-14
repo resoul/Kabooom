@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class Bullet : MonoBehaviour
+{
+    public enum HitKind
+    {
+        Ignore,
+        Block,
+        Enemy
+    }
+
+    sealed class HitDistanceComparer : IComparer<RaycastHit>
+    {
+        public int Compare(RaycastHit a, RaycastHit b)
+        {
+            return a.distance.CompareTo(b.distance);
+        }
+    }
+
+    public static readonly IComparer<RaycastHit> DistanceOrder = new HitDistanceComparer();
+    public static readonly List<Bullet> Active = new List<Bullet>();
+
+    static readonly RaycastHit[] Buffer = new RaycastHit[16];
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
+
+    public float speed = 18f;
+    public float range = 10f;
+    public int damage = 600;
+    public float radius = 0.12f;
+
+    static int nextSerial;
+
+    int teamId;
+    GameObject owner;
+    PlayerIdentity attacker;
+    float travelled;
+
+    public int Serial { get; private set; }
+
+    public int TeamId
+    {
+        get { return teamId; }
+    }
+
+    public float Remaining
+    {
+        get { return range - travelled; }
+    }
+
+    void OnEnable()
+    {
+        Active.Add(this);
+    }
+
+    void OnDisable()
+    {
+        Active.Remove(this);
+    }
+
+    public static Bullet Fire(Vector3 origin, Vector3 direction, GameObject owner, int teamId,
+        int damage, float speed, float range, Color color)
+    {
+        var go = new GameObject("Bullet");
+        go.transform.position = origin;
+        go.transform.rotation = Quaternion.LookRotation(direction);
+
+        GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Destroy(visual.GetComponent<Collider>());
+        visual.transform.SetParent(go.transform, false);
+        visual.transform.localScale = Vector3.one * 0.25f;
+
+        var block = new MaterialPropertyBlock();
+        block.SetColor(BaseColorId, color);
+        block.SetColor(ColorId, color);
+        visual.GetComponent<Renderer>().SetPropertyBlock(block);
+
+        var bullet = go.AddComponent<Bullet>();
+        bullet.Serial = ++nextSerial;
+        bullet.owner = owner;
+        bullet.attacker = owner != null ? owner.GetComponent<PlayerIdentity>() : null;
+        bullet.teamId = teamId;
+        bullet.damage = damage;
+        bullet.speed = speed;
+        bullet.range = range;
+        return bullet;
+    }
+
+    public static HitKind Classify(Collider col, int teamId, GameObject owner)
+    {
+        if (col.isTrigger) return HitKind.Ignore;
+
+        TileZone zone;
+        if (col.TryGetComponent(out zone))
+            return zone.type == Tile.Water ? HitKind.Ignore : HitKind.Block;
+
+        PlayerIdentity victim = col.GetComponentInParent<PlayerIdentity>();
+        if (victim == null) return HitKind.Block;
+        if (victim.gameObject == owner || victim.teamId == teamId) return HitKind.Ignore;
+
+        Health health;
+        if (victim.TryGetComponent(out health) && health.IsDead) return HitKind.Ignore;
+        return HitKind.Enemy;
+    }
+
+    void Update()
+    {
+        float step = speed * Time.deltaTime;
+        Vector3 direction = transform.forward;
+
+        int count = Physics.SphereCastNonAlloc(transform.position, radius, direction, Buffer, step,
+            ~0, QueryTriggerInteraction.Ignore);
+        if (count > 1) System.Array.Sort(Buffer, 0, count, DistanceOrder);
+
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = Buffer[i];
+            HitKind kind = Classify(hit.collider, teamId, owner);
+            if (kind == HitKind.Ignore) continue;
+
+            if (kind == HitKind.Enemy)
+            {
+                Health health = hit.collider.GetComponentInParent<Health>();
+                if (health != null) health.TakeDamage(damage, true, attacker);
+            }
+
+            Destroy(gameObject);
+            return;
+        }
+
+        transform.position += direction * step;
+        travelled += step;
+        if (travelled >= range) Destroy(gameObject);
+    }
+}

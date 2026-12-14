@@ -14,7 +14,13 @@ Assets/
         PlayerIdentity.cs
         SpawnPoint.cs
         BotBrain.cs
+        Shooter.cs
+        PlayerShooting.cs
+        Bullet.cs
+        CameraFollow.cs
         Health.cs
+        GrassStealth.cs
+        ZoneController.cs
         PlayerController.cs
         PlayerInput.cs
       Map/
@@ -24,6 +30,7 @@ Assets/
         MapDefinition.cs
         MapManager.cs
         MapNavMesh.cs
+        MapQuery.cs
         TileZone.cs
         Editor/
           MapEditorTools.cs
@@ -164,16 +171,53 @@ Spawn index order: team 0 players first, then team 1. In free for all it is the 
 
 `BotBrain` currently does: find the nearest living enemy in `detectRange`, chase it until `stopDistance`, otherwise roam to random NavMesh points. It uses the NavMeshAgent only for pathing and moves with the `CharacterController`.
 
+## Camera
+
+`CameraFollow` lives on the Main Camera. If `MapManager.setupCamera` is on, `MapBuilder` adds it automatically, so there is nothing to attach by hand (add it manually only to tune values before Play). It finds the human fighter by itself (`PlayerSpawner.Human`, then the `Player` tag) and follows it. The Console prints `CameraFollow: following <name>` when it locks on, and a warning if no target appears for 3 seconds.
+
+- `pitch`, `distance`, `fieldOfView`: how close and how steep the view is. Smaller `distance` = closer camera.
+- `margin`: how far from the map edge the camera focus may go, so the void behind the map stays out of view.
+- Map size is taken from `MapManager.CurrentGrid`, `fallbackMapHalfSize` is used only before a map exists.
+- With no human (`humanIndex = -1`) the camera shows the whole map (`overviewWithoutTarget`).
+- `MapBuilder` only sets the background color and makes sure `CameraFollow` exists, it never moves the camera itself.
+
+## Combat
+
+- `Shooter` is the shared weapon (damage, cooldown, bullet speed, range, muzzle height). `PlayerSpawner` adds it to every fighter and sets the bullet color to the team color.
+- `Bullet` is created from code, no prefab. Every frame it sphere-casts along its path. It ignores triggers (grass, jump pads), water, the shooter and teammates. It is stopped by walls, crates and map bounds, and it damages the first living enemy it meets.
+- There is no friendly fire: a bullet passes through teammates.
+- `PlayerShooting` (human): hold the left mouse button to shoot toward the cursor, hold Space to shoot the nearest enemy that is in the line of fire.
+- `BotBrain` shoots when the target is in range and `Shooter.HasLineOfFire` says nothing solid is in the way. `aimErrorDegrees` makes bots miss a little.
+- `BotBrain` does not stand still in a fight: inside `stopDistance` it strafes sideways (flipping direction at random or when blocked) and keeps its distance, and it sidesteps incoming enemy bullets. `dodgeChance` is the share of bullets a bot reacts to, lower it for easier bots.
+- `PlayerSpawner` sets `Health.respawnOnDeath` to true only in team matches. In free for all a dead fighter is destroyed.
+
+## Grass
+
+Grass is decided from the map grid, not from physics triggers. `MapQuery` converts a world position to a cell, `MapManager` gives it the current grid.
+
+- `GrassStealth` is on every fighter. A fighter is concealed when it stands on a grass cell.
+- A concealed fighter is visible to an observer only if: they are on the same team, or the observer is within `revealRadius` (2.5), or the fighter shot or took damage in the last `actionRevealTime` seconds.
+- On screen, renderers and the health bar of a concealed enemy are switched off. The viewer is the living human fighter. If the human is dead, everyone is shown.
+- Bots and the human auto-aim use the same rule, so nobody targets what they cannot see. Bullets still fly through grass and hit what is inside.
+- Grass is drawn lower than walls (0.65 high) so fighters standing in it still show above it.
+
+## Gas zone
+
+`ZoneController` runs only in free for all mode (`MapManager.useZone`). `MapManager` adds it to its own object and calls `Begin` after every map build, `Stop` in other modes. Add the component by hand if you want to tune it in the Inspector first.
+
+- Stages: wait `firstDelay`, then shrink for `shrinkTime`, pause `pauseTime`, repeat `stages` times down to `finalHalfSize`. The final center is random.
+- Every `tickInterval` seconds every living fighter outside the zone takes `baseDamage + damagePerStage * (stage - 1)`.
+- The human sees a red pulse and a status line (`showHud`).
+- Bots outside the zone walk back to its center, roam only inside it and ignore targets outside it.
+- Starting the zone only happens in Play mode.
+
 ## Known limitations
 
 - Water blocks players, but bullets are not yet ignoring it. Needs a layer or a `TileZone` check in projectile code.
-- Bots do not shoot yet and have no line of sight check.
-- Grass hiding (`BushStealth`) still expects a `Bush` component and does nothing on generated maps.
+- Bots chase, strafe, dodge bullets, shoot and avoid the gas. They do not retreat at low health or hide in grass on purpose.
+- Grass does not fade around the player yet.
+- Shooting input is mouse and keyboard only. Touch controls are not implemented.
 - Objective, jump pads and power cubes are only placed on the map, gameplay is not implemented.
 - The camera set up by `MapBuilder` is an overview camera, not the gameplay camera.
 - Materials are created at runtime. If they look pink, assign a URP Lit material to `Map Manager -> Base Material`.
 - Layout text supports up to 2 teams and 9 slots per team.
-
-## Git
-
-Commit `Assets`, `Packages` and `ProjectSettings`, including every `.meta` file. Do not commit `Library`, `Temp`, `Logs`, `UserSettings` or build output. The `.gitignore` in this repo already covers that.

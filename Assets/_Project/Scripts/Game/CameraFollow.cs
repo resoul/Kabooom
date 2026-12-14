@@ -1,0 +1,154 @@
+using UnityEngine;
+
+[RequireComponent(typeof(Camera))]
+public class CameraFollow : MonoBehaviour
+{
+    [Header("Target")]
+    public Transform target;
+    public bool autoFindTarget = true;
+
+    [Header("View")]
+    [Range(30f, 85f)] public float pitch = 55f;
+    public float distance = 9f;
+    public float fieldOfView = 40f;
+    public float smoothTime = 0.12f;
+
+    [Header("Map Bounds")]
+    public bool clampToMap = true;
+    public float margin = 3f;
+    public Vector2 fallbackMapHalfSize = new Vector2(10f, 16f);
+
+    [Header("Without Target")]
+    public bool overviewWithoutTarget = true;
+
+    Camera cam;
+    MapManager mapManager;
+    PlayerSpawner spawner;
+    Transform lastTarget;
+    Vector3 focus;
+    Vector3 velocity;
+    bool hasFocus;
+    float searchTimer;
+    float noTargetTime;
+    bool warned;
+
+    void Awake()
+    {
+        cam = GetComponent<Camera>();
+    }
+
+    void LateUpdate()
+    {
+        if (target == null && autoFindTarget)
+        {
+            searchTimer -= Time.unscaledDeltaTime;
+            if (searchTimer <= 0f)
+            {
+                target = FindTarget();
+                searchTimer = 0.5f;
+            }
+        }
+
+        if (target != lastTarget)
+        {
+            lastTarget = target;
+            hasFocus = false;
+
+            if (target != null)
+            {
+                noTargetTime = 0f;
+                warned = false;
+                Debug.Log("CameraFollow: following " + target.name);
+            }
+        }
+
+        if (target == null)
+        {
+            noTargetTime += Time.unscaledDeltaTime;
+            if (!warned && noTargetTime > 3f)
+            {
+                warned = true;
+                Debug.LogWarning("CameraFollow: no target found (Human Index is -1 or the human fighter is dead). Showing the whole map.");
+            }
+        }
+
+        Vector3 desired;
+        float currentDistance;
+
+        if (target != null)
+        {
+            desired = ClampFocus(target.position);
+            currentDistance = distance;
+        }
+        else if (overviewWithoutTarget)
+        {
+            desired = Vector3.zero;
+            currentDistance = OverviewDistance();
+        }
+        else
+        {
+            return;
+        }
+
+        if (!hasFocus)
+        {
+            focus = desired;
+            velocity = Vector3.zero;
+            hasFocus = true;
+        }
+        else
+        {
+            focus = Vector3.SmoothDamp(focus, desired, ref velocity, smoothTime);
+        }
+
+        Apply(currentDistance);
+    }
+
+    void Apply(float currentDistance)
+    {
+        Quaternion rotation = Quaternion.Euler(pitch, 0f, 0f);
+        cam.orthographic = false;
+        cam.fieldOfView = fieldOfView;
+        transform.rotation = rotation;
+        transform.position = focus - rotation * Vector3.forward * currentDistance;
+    }
+
+    Transform FindTarget()
+    {
+        if (spawner == null) spawner = FindAnyObjectByType<PlayerSpawner>();
+        if (spawner != null && spawner.Human != null) return spawner.Human;
+
+        GameObject tagged = GameObject.FindGameObjectWithTag("Player");
+        return tagged != null ? tagged.transform : null;
+    }
+
+    Vector2 MapHalf()
+    {
+        if (mapManager == null) mapManager = FindAnyObjectByType<MapManager>();
+        if (mapManager != null && mapManager.CurrentGrid != null)
+        {
+            MapGrid grid = mapManager.CurrentGrid;
+            return new Vector2(grid.Cols * MapBuilder.Cell * 0.5f, grid.Rows * MapBuilder.Cell * 0.5f);
+        }
+        return fallbackMapHalfSize;
+    }
+
+    Vector3 ClampFocus(Vector3 position)
+    {
+        position.y = 0f;
+        if (!clampToMap) return position;
+
+        Vector2 half = MapHalf();
+        float limitX = Mathf.Max(0f, half.x - margin);
+        float limitZ = Mathf.Max(0f, half.y - margin);
+        position.x = Mathf.Clamp(position.x, -limitX, limitX);
+        position.z = Mathf.Clamp(position.z, -limitZ, limitZ);
+        return position;
+    }
+
+    float OverviewDistance()
+    {
+        Vector2 half = MapHalf();
+        return Mathf.Max(half.x, half.y) * 2f * 1.35f;
+    }
+}

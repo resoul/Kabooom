@@ -7,6 +7,8 @@ public static class MapBuilder
     public const string RootName = "BoomMap";
     public const float Cell = 1f;
     public const float WallHeight = 1f;
+    public const float DefaultGrassHeight = 0.9f;
+    public const float GrassHeightMargin = 0.15f;
 
     static readonly Color FloorColor = new Color(0.98f, 0.69f, 0.50f);
     static readonly Color GrassColor = new Color(0.27f, 0.66f, 0.18f);
@@ -42,7 +44,7 @@ public static class MapBuilder
         return new Vector3((col - g.Cols / 2f) * Cell, 0f, (g.Rows / 2f - row) * Cell);
     }
 
-    public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true)
+    public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true, Material grassFadeMaterial = null, float grassHeight = DefaultGrassHeight)
     {
         DestroyOld();
 
@@ -57,6 +59,7 @@ public static class MapBuilder
         Mesh sphere = Prim(PrimitiveType.Sphere);
 
         var batches = new Dictionary<string, Batch>();
+        var grassCells = new List<Vector2Int>();
         float W = grid.Cols * Cell, H = grid.Rows * Cell;
 
         Add(batches, "Floor", cube, FloorColor,
@@ -75,6 +78,12 @@ public static class MapBuilder
                 Tile t = grid.Get(x, y);
                 if (t == Tile.Empty) continue;
                 Vector3 c = CellCenter(grid, x + 0.5f, y + 0.5f);
+
+                if (t == Tile.Grass)
+                {
+                    grassCells.Add(new Vector2Int(x, y));
+                    continue;
+                }
 
                 if (t == Tile.Flower)
                 {
@@ -98,11 +107,18 @@ public static class MapBuilder
         foreach (var kv in batches)
             CreateBatchObject(kv.Key, kv.Value, visual, baseMaterial);
 
+        if (grassCells.Count > 0)
+        {
+            var grassRoot = Group(visual, "Grass");
+            grassRoot.gameObject.AddComponent<GrassFader>()
+                .Init(grid, grassCells, grassHeight, GrassColor, baseMaterial, grassFadeMaterial);
+        }
+
         BuildColliders(grid, colliders);
         BuildSpawns(grid, spawns);
         BuildBounds(W, H, bounds);
 
-        if (setupCamera) SetupCamera(grid);
+        if (setupCamera) SetupCamera();
         return root;
     }
 
@@ -111,7 +127,6 @@ public static class MapBuilder
         s = default(Style);
         switch (t)
         {
-            case Tile.Grass: s.color = GrassColor; s.size = new Vector3(1f, 1f, 1f); return true;
             case Tile.Crate: s.color = CrateColor; s.size = new Vector3(0.94f, 1f, 0.94f); return true;
             case Tile.PowerCrate: s.color = OrangeColor; s.size = new Vector3(0.94f, 1f, 0.94f); return true;
             case Tile.Barrel: s.color = BarrelColor; s.cylinder = true; s.size = new Vector3(0.85f, 1f, 0.85f); return true;
@@ -224,7 +239,7 @@ public static class MapBuilder
         bc.size = size;
     }
 
-    static void SetupCamera(MapGrid grid)
+    static void SetupCamera()
     {
         Camera cam = Camera.main;
         if (cam == null)
@@ -234,15 +249,11 @@ public static class MapBuilder
             cam = go.AddComponent<Camera>();
         }
 
-        float distance = Mathf.Max(grid.Rows, grid.Cols) * 1.2f;
-        Quaternion rot = Quaternion.Euler(60f, 0f, 0f);
-
-        cam.orthographic = false;
-        cam.fieldOfView = 45f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.12f, 0.13f, 0.16f);
-        cam.transform.rotation = rot;
-        cam.transform.position = -(rot * Vector3.forward) * distance;
+
+        if (cam.GetComponent<CameraFollow>() == null)
+            cam.gameObject.AddComponent<CameraFollow>();
     }
 
     static void Add(Dictionary<string, Batch> batches, string key, Mesh mesh, Color color, Matrix4x4 m)
@@ -265,10 +276,10 @@ public static class MapBuilder
         mesh.CombineMeshes(b.items.ToArray(), true, true);
 
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        go.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial(baseMaterial, b.color, name);
+        go.AddComponent<MeshRenderer>().sharedMaterial = CreateMaterial(baseMaterial, b.color, name);
     }
 
-    static Material MakeMaterial(Material baseMaterial, Color color, string name)
+    public static Material CreateMaterial(Material baseMaterial, Color color, string name)
     {
         Material m;
         if (baseMaterial != null)

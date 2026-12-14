@@ -3,6 +3,8 @@ using UnityEngine;
 
 public class Health : MonoBehaviour
 {
+    public static event System.Action<PlayerIdentity, PlayerIdentity> Killed;
+
     public int maxHp = 3000;
     public int currentHp;
     public bool respawnOnDeath = true;
@@ -33,27 +35,30 @@ public class Health : MonoBehaviour
         {
             _hpBarRoot.rotation = _cam.transform.rotation;
 
-            bool hiddenInBush = false;
-            if (!CompareTag("Player") && TryGetComponent(out BushStealth stealth))
-                hiddenInBush = stealth.IsHidden;
+            bool hiddenInGrass = false;
+            if (TryGetComponent(out GrassStealth stealth))
+                hiddenInGrass = !stealth.VisibleToViewer;
 
-            _hpBarRoot.gameObject.SetActive(!IsDead && !hiddenInBush);
+            _hpBarRoot.gameObject.SetActive(!IsDead && !hiddenInGrass);
         }
     }
 
-    public void TakeDamage(int damage, bool reveal = true)
+    public void TakeDamage(int damage, bool reveal = true, PlayerIdentity attacker = null)
     {
         if (IsDead) return;
 
         currentHp -= damage;
 
-        if (reveal && TryGetComponent(out BushStealth stealth))
+        if (reveal && TryGetComponent(out GrassStealth stealth))
             stealth.RevealTemporarily(1.5f);
 
         UpdateBar();
 
         if (currentHp <= 0)
+        {
+            if (Killed != null) Killed(GetComponent<PlayerIdentity>(), attacker);
             StartCoroutine(DieRoutine());
+        }
     }
 
     IEnumerator DieRoutine()
@@ -91,7 +96,8 @@ public class Health : MonoBehaviour
     {
         _hpBarRoot = new GameObject("HPBar").transform;
         _hpBarRoot.SetParent(transform);
-        _hpBarRoot.localPosition = new Vector3(0f, 2.3f, 0f);
+        float barHeight = _controller != null ? _controller.height + 0.45f : 2.3f;
+        _hpBarRoot.localPosition = new Vector3(0f, barHeight, 0f);
 
         GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(bg.GetComponent<Collider>());

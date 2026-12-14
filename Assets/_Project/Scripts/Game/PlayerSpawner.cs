@@ -16,7 +16,7 @@ public class PlayerSpawner : MonoBehaviour
 
     void Start()
     {
-        if (spawnOnStart) SpawnPlayers();
+        if (spawnOnStart && !MapManager.Loading) SpawnPlayers();
     }
 
     [ContextMenu("Spawn Players")]
@@ -102,12 +102,23 @@ public class PlayerSpawner : MonoBehaviour
         identity.slot = point.slot;
         identity.isBot = !human;
 
-        if (player.GetComponent<Health>() == null) player.AddComponent<Health>();
+        Health health = player.GetComponent<Health>();
+        if (health == null) health = player.AddComponent<Health>();
+        health.respawnOnDeath = config.modeType == GameModeType.TeamMatch;
+
+        Color color = config.GetColor(teamId, totalTeams);
+
+        Shooter shooter = player.GetComponent<Shooter>();
+        if (shooter == null) shooter = player.AddComponent<Shooter>();
+        shooter.bulletColor = color;
+        shooter.muzzleHeight = config.playerHeight * 0.6f;
+
+        if (player.GetComponent<GrassStealth>() == null) player.AddComponent<GrassStealth>();
 
         if (human) SetupHuman(player);
         else SetupBot(player);
 
-        ApplyColor(player, config.GetColor(teamId, totalTeams));
+        ApplyColor(player, color);
     }
 
     void SetupHuman(GameObject player)
@@ -120,6 +131,7 @@ public class PlayerSpawner : MonoBehaviour
 
         player.tag = PlayerTag;
         if (player.GetComponent<PlayerController>() == null) player.AddComponent<PlayerController>();
+        if (player.GetComponent<PlayerShooting>() == null) player.AddComponent<PlayerShooting>();
         Human = player.transform;
     }
 
@@ -127,6 +139,9 @@ public class PlayerSpawner : MonoBehaviour
     {
         var controller = player.GetComponent<PlayerController>();
         if (controller != null) Dispose(controller);
+
+        var shooting = player.GetComponent<PlayerShooting>();
+        if (shooting != null) Dispose(shooting);
 
         player.tag = "Untagged";
         if (player.GetComponent<BotBrain>() == null) player.AddComponent<BotBrain>();

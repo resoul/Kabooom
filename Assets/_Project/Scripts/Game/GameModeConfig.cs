@@ -19,6 +19,11 @@ public class GameModeConfig : ScriptableObject
     public int teamCount = 2;
     public int playersPerTeam = 3;
 
+    [Header("Match Rules (Team Match)")]
+    public float matchDuration = 180f;
+    public int killsToWin = 20;
+    public int countdownSeconds = 3;
+
     [Header("Free For All")]
     public int freeForAllPlayers = 10;
 

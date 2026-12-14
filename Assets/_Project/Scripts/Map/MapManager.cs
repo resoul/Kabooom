@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class MapManager : MonoBehaviour
@@ -7,9 +8,21 @@ public class MapManager : MonoBehaviour
     [Tooltip("Optional base material (for example URP Lit). Use it if the shader is not found in a build.")]
     public Material baseMaterial;
 
+    [Tooltip("Optional transparent material for faded grass (URP Lit, Surface = Transparent). Assign it if the fade does not work in a build.")]
+    public Material grassFadeMaterial;
+
+    [Tooltip("Show the loading screen while the map is built.")]
+    public bool showLoadingScreen = true;
+
+    [Tooltip("Minimum time the loading screen stays visible, in seconds.")]
+    public float minLoadingTime = 0.6f;
+
     public bool buildOnAwake = true;
     public bool setupCamera = true;
     public bool buildNavMesh = true;
+
+    [Tooltip("Gas zone in free for all mode. It is added to this object automatically.")]
+    public bool useZone = true;
 
     [Tooltip("0 = random map every time. Any other number = always the same map.")]
     public int seed;
@@ -19,25 +32,46 @@ public class MapManager : MonoBehaviour
 
     public MapGrid CurrentGrid { get; private set; }
 
+    public static bool Loading { get; private set; }
+
     void Awake()
     {
-        if (buildOnAwake) Build();
+        if (!buildOnAwake) return;
+
+        if (Application.isPlaying)
+        {
+            var spawner = FindAnyObjectByType<PlayerSpawner>();
+            StartCoroutine(LoadRoutine(seed, spawner != null && spawner.spawnOnStart));
+        }
+        else
+        {
+            Build();
+        }
     }
 
     void OnDestroy()
     {
+        Loading = false;
         MapNavMesh.Clear();
+        MapQuery.Grid = null;
     }
 
     [ContextMenu("Build Map")]
     public void Build()
     {
-        BuildInternal(seed, false);
+        RunSync(BuildSteps(seed, false));
     }
 
     public void NewMatch(int forcedSeed = 0)
     {
-        BuildInternal(forcedSeed, true);
+        if (!Application.isPlaying)
+        {
+            RunSync(BuildSteps(forcedSeed, true));
+            return;
+        }
+
+        if (Loading) return;
+        StartCoroutine(LoadRoutine(forcedSeed, true));
     }
 
     [ContextMenu("New Match (random map)")]
@@ -46,13 +80,51 @@ public class MapManager : MonoBehaviour
         NewMatch(0);
     }
 
-    void BuildInternal(int requestedSeed, bool respawnPlayers)
+    static void RunSync(IEnumerator steps)
+    {
+        while (steps.MoveNext()) { }
+    }
+
+    IEnumerator LoadRoutine(int requestedSeed, bool respawnPlayers)
+    {
+        Loading = true;
+        bool screen = showLoadingScreen;
+
+        try
+        {
+            if (screen) LoadingScreen.Show("Preparing");
+            yield return null;
+            yield return null;
+
+            float started = Time.realtimeSinceStartup;
+            IEnumerator steps = BuildSteps(requestedSeed, respawnPlayers);
+            while (steps.MoveNext()) yield return null;
+
+            float wait = minLoadingTime - (Time.realtimeSinceStartup - started);
+            if (wait > 0f) yield return new WaitForSecondsRealtime(wait);
+        }
+        finally
+        {
+            Loading = false;
+            if (screen) LoadingScreen.Hide();
+        }
+    }
+
+    static void Report(float progress, string message)
+    {
+        if (Application.isPlaying) LoadingScreen.SetProgress(progress, message);
+    }
+
+    IEnumerator BuildSteps(int requestedSeed, bool respawnPlayers)
     {
         if (config == null || config.map == null)
         {
             Debug.LogError("MapManager: config or config.map is not assigned.");
-            return;
+            yield break;
         }
+
+        Report(0.1f, "Generating map");
+        yield return null;
 
         int s = requestedSeed != 0 ? requestedSeed : Random.Range(1, int.MaxValue);
         lastSeed = s;
@@ -60,9 +132,26 @@ public class MapManager : MonoBehaviour
         MapGrid grid = config.map.CreateGrid(config, s);
         Validate(grid);
         CurrentGrid = grid;
+        MapQuery.Grid = grid;
 
-        MapBuilder.Build(grid, baseMaterial, setupCamera);
+        Report(0.35f, "Building level");
+        yield return null;
+
+        MapBuilder.Build(grid, baseMaterial, setupCamera, grassFadeMaterial, config.playerHeight + MapBuilder.GrassHeightMargin);
+
+        Report(0.65f, "Preparing navigation");
+        yield return null;
+
         if (buildNavMesh) MapNavMesh.Build(grid, config.playerRadius + 0.05f);
+
+        Report(0.85f, "Spawning fighters");
+        yield return null;
+
+        if (Application.isPlaying)
+        {
+            UpdateZone(grid);
+            UpdateMatch();
+        }
         Debug.Log("MapManager: built '" + config.map.name + "' " + grid.Cols + "x" + grid.Rows + ", seed " + s);
 
         if (respawnPlayers && Application.isPlaying)
@@ -70,6 +159,38 @@ public class MapManager : MonoBehaviour
             var spawner = FindAnyObjectByType<PlayerSpawner>();
             if (spawner != null) spawner.SpawnPlayers();
         }
+
+        Report(1f, "Ready");
+    }
+
+    void UpdateZone(MapGrid grid)
+    {
+        ZoneController zone = GetComponent<ZoneController>();
+        bool wanted = useZone && config.modeType == GameModeType.FreeForAll;
+
+        if (!wanted)
+        {
+            if (zone != null) zone.Stop();
+            return;
+        }
+
+        if (zone == null) zone = gameObject.AddComponent<ZoneController>();
+        zone.Begin(new Vector2(grid.Cols, grid.Rows) * MapBuilder.Cell, baseMaterial);
+    }
+
+    void UpdateMatch()
+    {
+        MatchController match = GetComponent<MatchController>();
+        bool wanted = config.modeType == GameModeType.TeamMatch;
+
+        if (!wanted)
+        {
+            if (match != null) match.Stop();
+            return;
+        }
+
+        if (match == null) match = gameObject.AddComponent<MatchController>();
+        match.Begin(config, this);
     }
 
     void Validate(MapGrid grid)
