@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="root" class="loading">
+        <ui:VisualElement class="loading__content">
+            <ui:VisualElement name="spinner" class="loading__spinner" />
+            <ui:VisualElement class="loading__row">
+                <ui:Label name="title" text="LOADING" class="loading__title" />
+                <ui:Label name="dots" text="" class="loading__dots" />
+            </ui:VisualElement>
+            <ui:VisualElement class="loading__bar">
+                <ui:VisualElement name="fill" class="loading__fill" />
+            </ui:VisualElement>
+            <ui:Label name="status" text="" class="loading__status" />
+        </ui:VisualElement>
+        <ui:Label name="tip" text="" class="loading__tip" />
+    </ui:VisualElement>
+</ui:UXML>
