@@ -11,6 +11,8 @@ public class PlayerController : MonoBehaviour
     private Animator _anim;
     private float _verticalVelocity;
     private Health _health;
+    private PlayerShooting _shooting;
+    private Shooter _shooter;
 
     void Awake()
     {
@@ -21,12 +23,15 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         _health = GetComponent<Health>();
+        _shooting = GetComponent<PlayerShooting>();
+        _shooter = GetComponent<Shooter>();
     }
 
     void Update()
     {
         if (Time.timeScale <= 0f) return;
         if (_health != null && _health.IsDead) return;
+        if (_shooter != null && _shooter.AbilityLocksMovement) return;
 
         bool isBusy = IsPlayingAction();
 
@@ -40,12 +45,14 @@ public class PlayerController : MonoBehaviour
         else
             _verticalVelocity += Physics.gravity.y * Time.deltaTime;
 
-        Vector3 move = dir * moveSpeed;
+        Vector3 move = dir * (moveSpeed * (_shooter != null ? _shooter.MoveSpeedMultiplier : 1f));
         move.y = _verticalVelocity;
 
         _cc.Move(move * Time.deltaTime);
 
-        if (!isBusy && dir.sqrMagnitude > 0.01f)
+        bool mouseControlsFacing = _shooting != null && _shooting.ControlsFacing;
+
+        if (!isBusy && !mouseControlsFacing && dir.sqrMagnitude > 0.01f)
         {
             Quaternion look = Quaternion.LookRotation(dir);
             transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);

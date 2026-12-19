@@ -6,6 +6,7 @@ public class BattleHudView
 {
     const int MaxKillFeedItems = 4;
     const long KillFeedDurationMs = 4000;
+    const int ZoneWarningSeconds = 5;
 
     sealed class VirtualStick
     {
@@ -107,6 +108,13 @@ public class BattleHudView
     }
 
     readonly VisualElement root;
+    readonly VisualElement teamScoreboard;
+    readonly VisualElement survivalStatus;
+    readonly VisualElement survivalZone;
+    readonly Label survivalAlive;
+    readonly Label zonePhaseLabel;
+    readonly Label zoneTimer;
+    readonly Label zoneOutside;
     readonly Label scoreBlue;
     readonly Label scoreRed;
     readonly Label timerLabel;
@@ -115,6 +123,7 @@ public class BattleHudView
     readonly VisualElement killFeed;
     readonly VisualElement spectateBar;
     readonly Label spectateName;
+    readonly Label spectatePlace;
     readonly VisualElement touchControls;
     readonly VisualElement moveArea;
     readonly VisualElement atkArea;
@@ -137,6 +146,8 @@ public class BattleHudView
     public event Action SuperClicked;
     public event Action EndMatchClicked;
     public event Action LeaveSpectateClicked;
+    public event Action<bool> CycleSpectateClicked;
+    public event Action SpectateResultClicked;
     public event Action<Vector2> MoveStickChanged;
     public event Action<Vector2> AttackStickAiming;
     public event Action<Vector2, bool, bool> AttackStickReleased;
@@ -146,6 +157,13 @@ public class BattleHudView
     public BattleHudView(VisualElement container)
     {
         root = container.Q<VisualElement>("root");
+        teamScoreboard = container.Q<VisualElement>("team-scoreboard");
+        survivalStatus = container.Q<VisualElement>("survival-status");
+        survivalZone = container.Q<VisualElement>("survival-zone");
+        survivalAlive = container.Q<Label>("survival-alive");
+        zonePhaseLabel = container.Q<Label>("zone-phase");
+        zoneTimer = container.Q<Label>("zone-timer");
+        zoneOutside = container.Q<Label>("zone-outside");
         scoreBlue = container.Q<Label>("score-blue");
         scoreRed = container.Q<Label>("score-red");
         timerLabel = container.Q<Label>("timer");
@@ -154,6 +172,7 @@ public class BattleHudView
         killFeed = container.Q<VisualElement>("kill-feed");
         spectateBar = container.Q<VisualElement>("spectate-bar");
         spectateName = container.Q<Label>("spectate-name");
+        spectatePlace = container.Q<Label>("spectate-place");
         touchControls = container.Q<VisualElement>("touch-controls");
         heroPill = container.Q<VisualElement>("hero-pill");
         heroDot = container.Q<VisualElement>("hero-dot");
@@ -175,6 +194,9 @@ public class BattleHudView
         };
         container.Q<Button>("finish-btn").clicked += () => EndMatchClicked?.Invoke();
         container.Q<Button>("spectate-leave-btn").clicked += () => LeaveSpectateClicked?.Invoke();
+        container.Q<Button>("spectate-previous-btn").clicked += () => CycleSpectateClicked?.Invoke(false);
+        container.Q<Button>("spectate-next-btn").clicked += () => CycleSpectateClicked?.Invoke(true);
+        container.Q<Button>("spectate-result-btn").clicked += () => SpectateResultClicked?.Invoke();
 
         moveArea = container.Q<VisualElement>("move-stick");
         VisualElement moveKnob = container.Q<VisualElement>("move-knob");
@@ -275,15 +297,16 @@ public class BattleHudView
         root.style.paddingRight = Mathf.Max(48f, right * 12f);
     }
 
-    public void SetSpectating(bool active, string targetName)
+    public void SetSpectating(bool active, string targetName, int? place = null, int participants = 0)
     {
         spectateBar.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
         heroPill.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
         superBtn.style.display = active ? DisplayStyle.None : DisplayStyle.Flex;
         if (touchControls != null)
             touchControls.style.display = !active && touchEnabled ? DisplayStyle.Flex : DisplayStyle.None;
-        if (active && !string.IsNullOrEmpty(targetName))
-            spectateName.text = targetName;
+        spectateName.text = active ? targetName : "";
+        spectatePlace.text = active && place.HasValue ? $"PLACE {place.Value}/{participants}" : "";
+        spectatePlace.style.display = active && place.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     public void AddKill(string killerText, Color killerColor, string victimText, Color victimColor)
@@ -348,16 +371,51 @@ public class BattleHudView
         heroHp.text = Mathf.Max(0, currentHp) + " / " + hero.health + " HP";
     }
 
-    public void SetScore(int blue, int red, int goal, float secondsLeft)
+    public void SetTeamScore(int blue, int red, int goal, float secondsLeft, bool overtime)
     {
+        teamScoreboard.style.display = DisplayStyle.Flex;
+        survivalStatus.style.display = DisplayStyle.None;
+
         scoreBlue.text = blue.ToString();
         scoreRed.text = red.ToString();
-        goalLabel.text = "FIRST TO " + goal;
+        goalLabel.text = overtime ? "OVERTIME" : "FIRST TO " + goal;
 
         int total = Mathf.Max(0, Mathf.CeilToInt(secondsLeft));
         int min = total / 60;
         int sec = total % 60;
         timerLabel.text = min.ToString("00") + ":" + sec.ToString("00");
+    }
+
+    public void SetSurvivalStatus(int alive, int participants, ZoneController.Phase? phase,
+        float secondsUntilShrink, bool outsideZone)
+    {
+        teamScoreboard.style.display = DisplayStyle.None;
+        survivalStatus.style.display = DisplayStyle.Flex;
+        survivalAlive.text = $"ALIVE {alive}/{participants}";
+        survivalZone.style.display = phase.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+        zoneOutside.style.display = phase.HasValue && outsideZone ? DisplayStyle.Flex : DisplayStyle.None;
+
+        int seconds = Mathf.Max(0, Mathf.CeilToInt(secondsUntilShrink));
+        bool waiting = phase == ZoneController.Phase.Waiting;
+        bool urgent = waiting && seconds <= ZoneWarningSeconds;
+        zonePhaseLabel.text = phase switch
+        {
+            ZoneController.Phase.Waiting => urgent ? "SHRINKING SOON" : "ZONE WAITING",
+            ZoneController.Phase.Shrinking => "ZONE SHRINKING",
+            ZoneController.Phase.Final => "FINAL ZONE",
+            _ => ""
+        };
+        zoneTimer.text = waiting ? $"SHRINK IN {seconds}s" : "";
+        zoneTimer.style.display = waiting ? DisplayStyle.Flex : DisplayStyle.None;
+        survivalZone.EnableInClassList("survival-status__urgent", urgent || phase == ZoneController.Phase.Shrinking);
+    }
+
+    public void ResetMatchStatus()
+    {
+        teamScoreboard.style.display = DisplayStyle.None;
+        survivalStatus.style.display = DisplayStyle.None;
+        SetSpectating(false, null);
+        SetBanner("");
     }
 
     public void SetBanner(string text)

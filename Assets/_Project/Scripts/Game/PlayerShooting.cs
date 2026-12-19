@@ -29,6 +29,17 @@ public class PlayerShooting : MonoBehaviour
     float superHoldTime;
     Vector3 superTargetPoint;
 
+    bool touchAiming;
+    float touchAimHoldTime;
+    Vector2 touchAimStick;
+
+    bool touchSuperAiming;
+    float touchSuperHoldTime;
+    Vector2 touchSuperStick;
+
+    public bool MouseAimMode => !PlayerInput.UseTouch && GameSettings.MouseAim;
+    public bool ControlsFacing => MouseAimMode && Mouse.current != null;
+
     void Awake()
     {
         shooter = GetComponent<Shooter>();
@@ -47,7 +58,7 @@ public class PlayerShooting : MonoBehaviour
 
     void Update()
     {
-        if (Time.timeScale <= 0f || (health != null && health.IsDead))
+        if (Time.timeScale <= 0f || shooter.AbilityLocksActions || (health != null && health.IsDead))
         {
             CancelAim();
             return;
@@ -61,7 +72,7 @@ public class PlayerShooting : MonoBehaviour
             Key superKey = GameSettings.KeySuper;
             if (keyboard[superKey].wasPressedThisFrame && shooter.SuperReady)
             {
-                if (!shooter.isAreaSuper)
+                if (!shooter.UsesGroundSuper && shooter.ActiveAbility == null)
                 {
                     TriggerSuper(mouse);
                     return;
@@ -86,9 +97,7 @@ public class PlayerShooting : MonoBehaviour
 
                 if (!superAimCancelled && superHoldTime >= QuickTapThreshold)
                 {
-                    SetSuperAimAnim(true);
-                    FacePoint(superTargetPoint);
-                    ShowAreaAimIndicator(superTargetPoint, shooter.superAreaRadius);
+                    PreviewAimedSuper(superTargetPoint);
                 }
                 else
                 {
@@ -108,8 +117,8 @@ public class PlayerShooting : MonoBehaviour
 
                 if (!cancelled && shooter.SuperReady)
                 {
-                    if (quickTap) TriggerAreaSuperQuick();
-                    else shooter.TryUseSuperAt(superTargetPoint);
+                    if (quickTap) TriggerSuper(mouse);
+                    else CommitAimedSuper(superTargetPoint);
                 }
                 return;
             }
@@ -117,7 +126,17 @@ public class PlayerShooting : MonoBehaviour
 
         if (superAiming) return;
 
-        if (!PlayerInput.UseTouch && mouse != null)
+        if (MouseAimMode && mouse != null)
+        {
+            bool overUi = IsPointerOverUi();
+            if (!overUi) UpdateMouseAim(mouse);
+
+            bool fire = mouse.leftButton.wasPressedThisFrame
+                || (mouse.leftButton.isPressed && shooter.Ready);
+            if (fire && !overUi && aimDirection.sqrMagnitude > 0.01f)
+                shooter.TryShoot(aimDirection);
+        }
+        else if (!PlayerInput.UseTouch && mouse != null)
         {
             if (mouse.leftButton.wasPressedThisFrame && !IsPointerOverUi())
             {
@@ -164,6 +183,27 @@ public class PlayerShooting : MonoBehaviour
 
         if (keyboard != null && keyboard[GameSettings.KeyFire].wasPressedThisFrame)
             QuickFire();
+
+        if (touchSuperAiming)
+        {
+            if (!shooter.SuperReady)
+            {
+                touchSuperAiming = false;
+                touchSuperHoldTime = 0f;
+                SetSuperAimAnim(false);
+                HideAimIndicator();
+            }
+            else
+            {
+                touchSuperHoldTime += Time.deltaTime;
+                UpdateTouchSuperAimIndicator();
+            }
+        }
+        else if (touchAiming)
+        {
+            touchAimHoldTime += Time.deltaTime;
+            UpdateTouchAimIndicator();
+        }
     }
 
     public void TriggerSuperFromUi()
@@ -175,19 +215,20 @@ public class PlayerShooting : MonoBehaviour
     public void SetTouchAim(Vector2 stick)
     {
         if (Time.timeScale <= 0f || (health != null && health.IsDead)) return;
-        if (stick.magnitude < 0.16f)
+        if (!touchAiming)
         {
-            HideAimIndicator();
-            return;
+            touchAiming = true;
+            touchAimHoldTime = 0f;
         }
-
-        Vector3 dir = StickToWorldDirection(stick);
-        if (dir.sqrMagnitude > 0.001f)
-            ShowAimIndicator(dir.normalized, false);
+        touchAimStick = stick;
+        if (!touchSuperAiming)
+            UpdateTouchAimIndicator();
     }
 
     public void ReleaseTouchAim(Vector2 stick, bool quickTap, bool cancelled)
     {
+        touchAiming = false;
+        touchAimHoldTime = 0f;
         HideAimIndicator();
         if (cancelled || Time.timeScale <= 0f || (health != null && health.IsDead)) return;
 
@@ -205,32 +246,19 @@ public class PlayerShooting : MonoBehaviour
     public void SetTouchSuperAim(Vector2 stick)
     {
         if (Time.timeScale <= 0f || !shooter.SuperReady || (health != null && health.IsDead)) return;
-        if (stick.magnitude < 0.16f)
+        if (!touchSuperAiming)
         {
-            SetSuperAimAnim(false);
-            HideAimIndicator();
-            return;
+            touchSuperAiming = true;
+            touchSuperHoldTime = 0f;
         }
-
-        Vector3 dir = StickToWorldDirection(stick);
-        if (dir.sqrMagnitude < 0.001f) return;
-        Vector3 norm = dir.normalized;
-
-        if (shooter.isAreaSuper)
-        {
-            Vector3 target = transform.position + norm * (Mathf.Clamp01(stick.magnitude) * shooter.superCastRange);
-            SetSuperAimAnim(true);
-            FacePoint(target);
-            ShowAreaAimIndicator(target, shooter.superAreaRadius);
-        }
-        else
-        {
-            ShowAimIndicator(norm, true);
-        }
+        touchSuperStick = stick;
+        UpdateTouchSuperAimIndicator();
     }
 
     public void ReleaseTouchSuperAim(Vector2 stick, bool quickTap, bool cancelled)
     {
+        touchSuperAiming = false;
+        touchSuperHoldTime = 0f;
         SetSuperAimAnim(false);
         HideAimIndicator();
         if (cancelled || Time.timeScale <= 0f || !shooter.SuperReady || (health != null && health.IsDead)) return;
@@ -245,15 +273,87 @@ public class PlayerShooting : MonoBehaviour
         if (dir.sqrMagnitude < 0.001f) return;
         Vector3 norm = dir.normalized;
 
-        if (shooter.isAreaSuper)
+        CommitAimedSuper(transform.position + norm * (Mathf.Clamp01(stick.magnitude) * shooter.SuperAimDistance));
+    }
+
+    void UpdateTouchAimIndicator()
+    {
+        if (touchAimHoldTime < QuickTapThreshold || touchAimStick.magnitude < 0.16f)
         {
-            Vector3 target = transform.position + norm * (Mathf.Clamp01(stick.magnitude) * shooter.superCastRange);
-            shooter.TryUseSuperAt(target);
+            HideAimIndicator();
+            return;
+        }
+
+        Vector3 dir = StickToWorldDirection(touchAimStick);
+        if (dir.sqrMagnitude > 0.001f)
+            ShowAimIndicator(dir.normalized, false);
+        else
+            HideAimIndicator();
+    }
+
+    void UpdateTouchSuperAimIndicator()
+    {
+        if (touchSuperHoldTime < QuickTapThreshold || touchSuperStick.magnitude < 0.16f)
+        {
+            SetSuperAimAnim(false);
+            HideAimIndicator();
+            return;
+        }
+
+        Vector3 dir = StickToWorldDirection(touchSuperStick);
+        if (dir.sqrMagnitude < 0.001f) return;
+        Vector3 norm = dir.normalized;
+
+        PreviewAimedSuper(transform.position + norm *
+            (Mathf.Clamp01(touchSuperStick.magnitude) * shooter.SuperAimDistance));
+    }
+
+    void CommitAimedSuper(Vector3 target)
+    {
+        if (shooter.UsesGroundSuper) shooter.TryUseSuperAt(target);
+        else shooter.TryUseSuper(target - transform.position);
+    }
+
+    void PreviewAimedSuper(Vector3 requestedPoint)
+    {
+        if (shooter.UsesTargetedSuper)
+        {
+            PlayerIdentity target = shooter.Abilities.FindLeapTarget(requestedPoint - transform.position);
+            bool canLand = shooter.Abilities.TryGetLeapLanding(target, out Vector3 landing);
+            ShowAreaAimIndicator(canLand ? landing : requestedPoint, shooter.SuperAimRadius);
+            if (!canLand) aimMaterial.color = new Color(1f, 0.2f, 0.2f, 0.45f);
+            return;
+        }
+
+        Vector3 point = requestedPoint;
+        bool valid = shooter.ActiveAbility == null || shooter.Abilities.TryResolveAim(requestedPoint, out point);
+        Vector3 direction = point - transform.position;
+        direction.y = 0f;
+
+        SetSuperAimAnim(shooter.UsesGroundSuper);
+        if (shooter.UsesGroundSuper || (shooter.ActiveAbility != null && shooter.ActiveAbility.CentersOnCaster))
+        {
+            if (shooter.UsesGroundSuper) FacePoint(point);
+            ShowAreaAimIndicator(point, shooter.SuperAimRadius);
+        }
+        else if (shooter.ActiveAbility != null)
+        {
+            Vector3 requestedDirection = requestedPoint - transform.position;
+            requestedDirection.y = 0f;
+            if (requestedDirection.sqrMagnitude < 0.0001f)
+            {
+                HideAimIndicator();
+                return;
+            }
+            ShowAimIndicator(requestedDirection.normalized, true);
+            BuildBeamMesh(Mathf.Max(0.2f, direction.magnitude), shooter.SuperAimRadius, 0f);
         }
         else
         {
-            shooter.TryUseSuper(norm);
+            ShowAimIndicator(direction.normalized, true);
         }
+
+        if (!valid) aimMaterial.color = new Color(1f, 0.2f, 0.2f, 0.45f);
     }
 
     Vector3 StickToWorldDirection(Vector2 stick)
@@ -267,16 +367,40 @@ public class PlayerShooting : MonoBehaviour
 
     void TriggerSuper(Mouse mouse)
     {
-        if (shooter.isAreaSuper)
+        if (shooter.UsesTargetedSuper)
+        {
+            if (mouse != null && TryGetMouseDirection(mouse, out Vector3 targetDirection))
+                shooter.TryUseSuper(targetDirection);
+            else
+                shooter.TryUseSuperOn(FindNearestEnemy(shooter.SuperReach));
+            return;
+        }
+
+        if (shooter.UsesGroundSuper)
         {
             TriggerAreaSuperQuick();
             return;
         }
 
         Vector3 dir;
-        PlayerIdentity enemy = FindNearestEnemy();
+        if (shooter.ActiveAbility != null && mouse == null)
+        {
+            PlayerIdentity target = FindNearestEnemy(shooter.SuperReach);
+            shooter.TryUseSuper(target != null ? target.transform.position - transform.position : transform.forward);
+            return;
+        }
+
+        if (MouseAimMode)
+        {
+            if (shooter.ActiveAbility == null || mouse == null || !TryGetMouseDirection(mouse, out dir))
+                dir = aimDirection.sqrMagnitude > 0.01f ? aimDirection : transform.forward;
+            shooter.TryUseSuper(dir);
+            return;
+        }
+
+        PlayerIdentity enemy = FindBestTarget(transform.forward);
         if (enemy != null)
-            dir = enemy.transform.position - transform.position;
+            dir = LeadDirection(enemy);
         else if (mouse != null && TryGetMouseDirection(mouse, out dir))
             { }
         else
@@ -287,16 +411,22 @@ public class PlayerShooting : MonoBehaviour
 
     void TriggerAreaSuperQuick()
     {
-        PlayerIdentity enemy = FindNearestEnemy(shooter.superCastRange);
+        if (MouseAimMode && Mouse.current != null)
+        {
+            shooter.TryUseSuperAt(GetClampedMousePoint(Mouse.current));
+            return;
+        }
+
+        PlayerIdentity enemy = FindNearestEnemy(shooter.SuperAimDistance);
         Vector3 target = enemy != null
             ? enemy.transform.position
-            : transform.position + transform.forward * (shooter.superCastRange * 0.65f);
+            : transform.position + transform.forward * (shooter.SuperAimDistance * 0.65f);
         shooter.TryUseSuperAt(target);
     }
 
     Vector3 GetClampedMousePoint(Mouse mouse)
     {
-        Vector3 fallback = transform.position + transform.forward * (shooter.superCastRange * 0.65f);
+        Vector3 fallback = transform.position + transform.forward * (shooter.SuperAimDistance * 0.65f);
         if (mouse == null) return fallback;
         if (cam == null) cam = Camera.main;
         if (cam == null) return fallback;
@@ -308,7 +438,7 @@ public class PlayerShooting : MonoBehaviour
         Vector3 hit = ray.GetPoint(enter);
         Vector3 offset = hit - transform.position;
         offset.y = 0f;
-        float maxDist = Mathf.Max(1f, shooter.superCastRange);
+        float maxDist = shooter.SuperAimDistance;
         if (offset.magnitude > maxDist)
             offset = offset.normalized * maxDist;
 
@@ -317,12 +447,79 @@ public class PlayerShooting : MonoBehaviour
 
     void QuickFire()
     {
-        PlayerIdentity enemy = FindNearestEnemy();
-        Vector3 dir = enemy != null
-            ? enemy.transform.position - transform.position
-            : (aimDirection.sqrMagnitude > 0.01f ? aimDirection : transform.forward);
+        if (MouseAimMode)
+        {
+            shooter.TryShoot(aimDirection.sqrMagnitude > 0.01f ? aimDirection : transform.forward);
+            return;
+        }
 
+        PlayerIdentity enemy = FindBestTarget(transform.forward);
+        Vector3 dir = enemy != null ? LeadDirection(enemy) : transform.forward;
         shooter.TryShoot(dir);
+    }
+
+    void UpdateMouseAim(Mouse mouse)
+    {
+        if (!TryGetMouseDirection(mouse, out Vector3 d)) return;
+
+        aimDirection = d.normalized;
+        transform.rotation = Quaternion.Slerp(transform.rotation,
+            Quaternion.LookRotation(aimDirection), 25f * Time.deltaTime);
+    }
+
+    PlayerIdentity FindBestTarget(Vector3 intended, float coneHalfDeg = 55f)
+    {
+        intended.y = 0f;
+        if (intended.sqrMagnitude < 0.0001f) intended = transform.forward;
+        intended.Normalize();
+
+        PlayerIdentity best = null;
+        float bestScore = float.MaxValue;
+
+        foreach (PlayerIdentity other in PlayerIdentity.All)
+        {
+            if (other == identity || !identity.IsEnemyOf(other)) continue;
+
+            Health otherHealth;
+            if (other.TryGetComponent(out otherHealth) && otherHealth.IsDead) continue;
+
+            GrassStealth stealth;
+            if (other.TryGetComponent(out stealth) && !stealth.IsVisibleTo(identity)) continue;
+
+            Vector3 d = other.transform.position - transform.position;
+            d.y = 0f;
+            float dist = d.magnitude;
+            if (dist > shooter.range) continue;
+
+            float angle = dist > 0.01f ? Vector3.Angle(intended, d) : 0f;
+            if (angle > coneHalfDeg) continue;
+            if (!shooter.HasLineOfFire(other)) continue;
+
+            float score = dist * (1f + angle / coneHalfDeg);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = other;
+            }
+        }
+        return best;
+    }
+
+    Vector3 LeadDirection(PlayerIdentity target)
+    {
+        Vector3 to = target.transform.position - transform.position;
+        to.y = 0f;
+
+        Vector3 vel = Vector3.zero;
+        CharacterController cc;
+        if (target.TryGetComponent(out cc)) vel = cc.velocity;
+        vel.y = 0f;
+
+        float speed = Mathf.Max(1f, shooter.bulletSpeed);
+        float t = to.magnitude / speed;
+        Vector3 lead = to + vel * t;
+
+        return lead.sqrMagnitude > 0.0001f ? lead : to;
     }
 
     void CancelAim()
@@ -331,6 +528,10 @@ public class PlayerShooting : MonoBehaviour
         aimCancelled = false;
         superAiming = false;
         superAimCancelled = false;
+        touchAiming = false;
+        touchAimHoldTime = 0f;
+        touchSuperAiming = false;
+        touchSuperHoldTime = 0f;
         SetSuperAimAnim(false);
         HideAimIndicator();
     }
@@ -491,15 +692,15 @@ public class PlayerShooting : MonoBehaviour
         return maxRange;
     }
 
-    void BuildBeamMesh(float length)
+    void BuildBeamMesh(float length, float halfWidth = BeamHalfWidth, float start = 0.35f)
     {
         aimMesh.Clear();
         aimMesh.vertices = new[]
         {
-            new Vector3(-BeamHalfWidth, 0f, 0.35f),
-            new Vector3(BeamHalfWidth, 0f, 0.35f),
-            new Vector3(BeamHalfWidth, 0f, length),
-            new Vector3(-BeamHalfWidth, 0f, length)
+            new Vector3(-halfWidth, 0f, start),
+            new Vector3(halfWidth, 0f, start),
+            new Vector3(halfWidth, 0f, length),
+            new Vector3(-halfWidth, 0f, length)
         };
         aimMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         aimMesh.RecalculateNormals();

@@ -5,6 +5,8 @@ using UnityEngine;
 public class ZoneController : MonoBehaviour
 {
     public static ZoneController Instance { get; private set; }
+    internal bool ApplyingDamageTick { get; private set; }
+    internal event System.Action DamageTickFinished;
 
     [Header("Timing (seconds)")]
     public float firstDelay = 20f;
@@ -28,7 +30,7 @@ public class ZoneController : MonoBehaviour
     [Header("HUD")]
     public bool showHud = true;
 
-    enum Phase
+    public enum Phase
     {
         Waiting,
         Shrinking,
@@ -67,6 +69,10 @@ public class ZoneController : MonoBehaviour
     {
         get { return active; }
     }
+
+    public Phase CurrentPhase => phase;
+    public float SecondsUntilShrink => phase == Phase.Waiting ? timer : 0f;
+    public int Stage => stage;
 
     public Vector3 Center3D
     {
@@ -179,7 +185,16 @@ public class ZoneController : MonoBehaviour
         {
             yield return new WaitForSeconds(tickInterval);
 
-            int damage = baseDamage + damagePerStage * Mathf.Max(0, stage - 1);
+            ApplyDamageTick();
+        }
+    }
+
+    void ApplyDamageTick()
+    {
+        int damage = baseDamage + damagePerStage * Mathf.Max(0, stage - 1);
+        ApplyingDamageTick = true;
+        try
+        {
             foreach (Health health in FindObjectsByType<Health>())
             {
                 if (health.IsDead) continue;
@@ -187,11 +202,19 @@ public class ZoneController : MonoBehaviour
                     health.TakeDamage(damage, false);
             }
         }
+        finally
+        {
+            ApplyingDamageTick = false;
+            DamageTickFinished?.Invoke();
+        }
     }
 
     void Update()
     {
         if (!active) return;
+
+        UpdateVisual();
+        if (!showHud || BattleUI.IsActive) return;
 
         if (phase != lastNoticePhase)
         {
@@ -209,8 +232,6 @@ public class ZoneController : MonoBehaviour
             if (found != null) player = found.transform;
         }
         playerOutside = player != null && !IsInside(player.position);
-
-        UpdateVisual();
     }
 
     void BuildVisual()
@@ -304,7 +325,7 @@ public class ZoneController : MonoBehaviour
 
     void OnGUI()
     {
-        if (!active || !showHud || Time.timeScale == 0f) return;
+        if (!active || !showHud || BattleUI.IsActive || Time.timeScale == 0f) return;
 
         if (style == null)
             style = new GUIStyle(GUI.skin.label)

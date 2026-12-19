@@ -388,6 +388,8 @@ MonoBehaviour:
   - map: {fileID: 11400000, guid: 0409be4738a194741a586ae387e40451, type: 2}
     mode: {fileID: 11400000, guid: 258e3f046fde142d3a9efe8d5e49a118, type: 2}
   menuMusic: {fileID: 8300000, guid: 87ff003267e124966ad5c20c91dff14e, type: 3}
+  finalDuelMusic: {fileID: 8300000, guid: fddd0bb7c7764d31a5f655c984ac7548, type: 3}
+  zoneShrinkCue: {fileID: 8300000, guid: 3ed86832c84341b9a267482c7afad223, type: 3}
   menuMusicVolume: 0.55
   lobbyTree: {fileID: 9197481963319205126, guid: b6dc12ad6f9754f238aac77962c1988a, type: 3}
   lobbyStyle: {fileID: 7433441132597879392, guid: b31ea9b8659df400ca308ddcc77f8945, type: 3}

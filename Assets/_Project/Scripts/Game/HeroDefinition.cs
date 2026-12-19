@@ -9,6 +9,9 @@ public enum CombatType
 [CreateAssetMenu(fileName = "HeroDefinition", menuName = "Boomer/Hero Definition")]
 public class HeroDefinition : ScriptableObject
 {
+    public const float DefaultFireCooldown = 0.18f;
+    public const float MinFireCooldown = 0.01f;
+
     [Header("Identity")]
     public string heroName = "Knight";
     public string role = "Tank";
@@ -44,12 +47,27 @@ public class HeroDefinition : ScriptableObject
     [Header("Combat")]
     public int damage = 650;
     public float range = 10f;
-    public float fireCooldown = 0.5f;
+    [Min(MinFireCooldown)]
+    [Tooltip("Seconds between normal attacks.")]
+    public float fireCooldown = DefaultFireCooldown;
     public float bulletSpeed = 18f;
+
+    public float AttackInterval => ValidateFireCooldown(fireCooldown);
 
     [Header("Stamina & Super")]
     [Range(1, 6)]
     public int staminaSlots = 3;
     public float staminaRegenSeconds = 1.6f;
     public float superCooldown = 15f;
+
+    [Header("Ability prototypes")]
+    public HeroAbilityDefinition activeAbility;
+    public HeroPassiveDefinition passiveAbility;
+
+    public static float ValidateFireCooldown(float seconds)
+    {
+        return float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds <= 0f
+            ? DefaultFireCooldown
+            : Mathf.Max(MinFireCooldown, seconds);
+    }
 }

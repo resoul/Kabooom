@@ -78,13 +78,15 @@ public class CoinPickup : MonoBehaviour
         if (collected) return;
 
         PlayerIdentity player = other.GetComponentInParent<PlayerIdentity>();
-        if (player == null) return;
+        if (player == null || player.IsSummoned) return;
 
         if (player.TryGetComponent(out Health health))
         {
             if (health.IsDead) return;
             health.Heal(healAmount);
         }
+
+        collected = true;
 
         if (player.TryGetComponent(out Shooter shooter))
             shooter.AddSuperCharge(superChargeBonus);
@@ -97,7 +99,6 @@ public class CoinPickup : MonoBehaviour
         BattleVfx.CoinPickupBurst(transform.position);
         SpawnFloatingHeal(player.transform.position + Vector3.up * 2.1f, "+" + healAmount);
 
-        collected = true;
         Destroy(gameObject);
     }
 

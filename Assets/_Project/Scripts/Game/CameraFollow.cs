@@ -145,7 +145,7 @@ public class CameraFollow : MonoBehaviour
         cam.orthographic = false;
         cam.fieldOfView = fieldOfView;
         transform.rotation = rotation;
-        transform.position = focus - rotation * Vector3.forward * currentDistance;
+        transform.position = focus - rotation * Vector3.forward * currentDistance + CameraShake.Sample(rotation);
     }
 
     Transform FindTarget()

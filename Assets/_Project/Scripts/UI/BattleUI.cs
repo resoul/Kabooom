@@ -6,6 +6,15 @@ using UnityEngine.UIElements;
 [RequireComponent(typeof(UIDocument))]
 public class BattleUI : MonoBehaviour
 {
+    const double FinalDuelBannerSeconds = 2d;
+
+    enum SurvivalScreen
+    {
+        Playing,
+        Elimination,
+        Spectating
+    }
+
     public static bool IsActive { get; private set; }
 
     [Serializable]
@@ -21,6 +30,8 @@ public class BattleUI : MonoBehaviour
 
     [Header("Audio")]
     public AudioClip menuMusic;
+    public AudioClip finalDuelMusic;
+    public AudioClip zoneShrinkCue;
     [Range(0f, 1f)] public float menuMusicVolume = 0.55f;
 
     [Header("UI Assets")]
@@ -59,16 +70,17 @@ public class BattleUI : MonoBehaviour
     HeroPreviewStage previewStage;
     HeroLineupStage lineupStage;
     LeaderboardPodiumStage podiumStage;
-    AudioSource menuAudio;
+    AudioSource musicAudio;
+    AudioSource zoneAudio;
 
     int selectedHeroIndex;
     int selectedMapIndex;
     int matchCoins;
     bool inBattle;
     bool resultShown;
-    bool spectating;
-    bool humanEliminated;
-    PlayerIdentity spectateTarget;
+    SurvivalScreen survivalScreen;
+    int lastZoneCueStage;
+    PlayerIdentity presentedSpectateTarget;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -102,6 +114,8 @@ public class BattleUI : MonoBehaviour
         MapManager.LoadingFinished -= OnLoadingFinished;
         Health.Killed -= OnFighterKilled;
         CoinPickup.Collected -= OnCoinCollected;
+        SetMusic(null);
+        if (zoneAudio != null) zoneAudio.Stop();
     }
 
     void OnCoinCollected(PlayerIdentity player, int healAmount, float superBonus)
@@ -133,12 +147,14 @@ public class BattleUI : MonoBehaviour
 
         GameSettings.ApplyAll();
 
-        menuAudio = gameObject.AddComponent<AudioSource>();
-        menuAudio.clip = menuMusic;
-        menuAudio.loop = true;
-        menuAudio.playOnAwake = false;
-        menuAudio.ignoreListenerPause = true;
-        menuAudio.volume = GameSettings.MusicVolume;
+        musicAudio = gameObject.AddComponent<AudioSource>();
+        musicAudio.loop = true;
+        musicAudio.playOnAwake = false;
+        musicAudio.ignoreListenerPause = true;
+
+        zoneAudio = gameObject.AddComponent<AudioSource>();
+        zoneAudio.playOnAwake = false;
+        zoneAudio.clip = zoneShrinkCue;
 
         BuildOptions();
 
@@ -182,7 +198,7 @@ public class BattleUI : MonoBehaviour
             heroSelect.HeroSelected += index =>
             {
                 selectedHeroIndex = index;
-                RefreshLobby();
+                RefreshLobbyHero();
                 ShowLobby();
             };
         }
@@ -194,7 +210,6 @@ public class BattleUI : MonoBehaviour
             mapSelect.MapSelected += index =>
             {
                 selectedMapIndex = index;
-                RefreshLobby();
                 ShowLobby();
             };
         }
@@ -205,7 +220,9 @@ public class BattleUI : MonoBehaviour
             hud.SuperClicked += OnSuperClicked;
             hud.EndMatchClicked += ReturnToLobby;
             hud.LeaveSpectateClicked += ReturnToLobby;
-            hud.MoveStickChanged += dir => PlayerInput.Move = dir;
+            hud.CycleSpectateClicked += CycleSpectator;
+            hud.SpectateResultClicked += OpenPersonalResult;
+            hud.MoveStickChanged += dir => PlayerInput.Move = CanControlHuman() ? dir : Vector2.zero;
             hud.AttackStickAiming += dir => GetHumanShooting()?.SetTouchAim(dir);
             hud.AttackStickReleased += (dir, tap, cancel) => GetHumanShooting()?.ReleaseTouchAim(dir, tap, cancel);
             hud.SuperStickAiming += dir => GetHumanShooting()?.SetTouchSuperAim(dir);
@@ -218,6 +235,7 @@ public class BattleUI : MonoBehaviour
             result = new MatchResultView(InstantiateFull(root, matchResultTree, true));
             result.ReplayClicked += StartMatch;
             result.LobbyClicked += ReturnToLobby;
+            result.WatchClicked += StartWatching;
         }
 
         if (loadingTree != null)
@@ -235,7 +253,7 @@ public class BattleUI : MonoBehaviour
             settings.MusicVolumeChanged += vol =>
             {
                 GameSettings.MusicVolume = vol;
-                if (menuAudio != null) menuAudio.volume = vol;
+                if (musicAudio != null) musicAudio.volume = vol;
             };
             settings.MasterVolumeChanged += vol => GameSettings.MasterVolume = vol;
             settings.AutoFlipChanged += autoFlip =>
@@ -254,7 +272,7 @@ public class BattleUI : MonoBehaviour
             leaderboard.BackClicked += ShowLobby;
         }
 
-        RefreshLobby();
+        RefreshLobbyHero();
         ShowLobby();
     }
 
@@ -311,12 +329,11 @@ public class BattleUI : MonoBehaviour
         leaderboard?.SetVisible(false);
     }
 
-    void RefreshLobby()
+    void RefreshLobbyHero()
     {
         if (lobby == null) return;
         UiModels.HeroOption hero = heroOptions != null && selectedHeroIndex < heroOptions.Length ? heroOptions[selectedHeroIndex] : null;
-        UiModels.MapOption map = mapOptions != null && selectedMapIndex < mapOptions.Length ? mapOptions[selectedMapIndex] : null;
-        lobby.SetSelection(hero, map);
+        lobby.SetSelection(hero, null);
 
         HeroDefinition heroAsset = heroes != null && selectedHeroIndex < heroes.Length ? heroes[selectedHeroIndex] : null;
         if (previewStage != null && heroAsset != null && heroAsset.visualPrefab != null)
@@ -332,6 +349,8 @@ public class BattleUI : MonoBehaviour
 
     void ShowLobby()
     {
+        UiModels.MapOption map = mapOptions != null && selectedMapIndex < mapOptions.Length ? mapOptions[selectedMapIndex] : null;
+        lobby?.SetSelection(null, map);
         inBattle = false;
         resultShown = false;
         Time.timeScale = 1f;
@@ -359,7 +378,8 @@ public class BattleUI : MonoBehaviour
 
     void StartMatch()
     {
-        if (mapManager == null) return;
+        if (mapManager == null || MapManager.Loading) return;
+        if (inBattle && !resultShown && survivalScreen != SurvivalScreen.Elimination) return;
 
         ApplySelectionToConfigs();
         HideAllScreens();
@@ -402,30 +422,40 @@ public class BattleUI : MonoBehaviour
 
     PlayerShooting GetHumanShooting()
     {
-        if (spawner != null && spawner.Human != null &&
+        if (CanControlHuman() && spawner != null && spawner.Human != null &&
             spawner.Human.TryGetComponent(out PlayerShooting shooting))
             return shooting;
         return null;
     }
 
+    bool CanControlHuman()
+    {
+        return inBattle && !MapManager.Loading && !resultShown && survivalScreen == SurvivalScreen.Playing;
+    }
+
     void SetMenuMusic(bool active)
     {
-        if (menuAudio == null || menuMusic == null) return;
-        if (menuAudio.clip != menuMusic) menuAudio.clip = menuMusic;
-        menuAudio.volume = GameSettings.MusicVolume;
+        SetMusic(active ? menuMusic : null);
+    }
 
-        if (active && GameSettings.MusicEnabled)
+    void SetMusic(AudioClip clip)
+    {
+        if (musicAudio == null) return;
+        if (clip != null && !GameSettings.MusicEnabled) clip = null;
+        if (musicAudio.clip != clip)
         {
-            if (!menuAudio.isPlaying) menuAudio.Play();
+            musicAudio.Stop();
+            musicAudio.clip = clip;
         }
-        else if (menuAudio.isPlaying)
-        {
-            menuAudio.Stop();
-        }
+
+        if (clip == null) return;
+        musicAudio.volume = GameSettings.MusicVolume;
+        if (!musicAudio.isPlaying) musicAudio.Play();
     }
 
     void ReturnToLobby()
     {
+        if (!inBattle || MapManager.Loading) return;
         if (mapManager != null) mapManager.ClearMatch();
         ResetBattleState();
         ShowLobby();
@@ -434,12 +464,13 @@ public class BattleUI : MonoBehaviour
     void ResetBattleState()
     {
         resultShown = false;
-        spectating = false;
-        humanEliminated = false;
-        spectateTarget = null;
+        survivalScreen = SurvivalScreen.Playing;
+        lastZoneCueStage = 0;
+        if (zoneAudio != null) zoneAudio.Stop();
+        presentedSpectateTarget = null;
         PlayerInput.Move = Vector2.zero;
         hud?.ClearKillFeed();
-        hud?.SetSpectating(false, null);
+        hud?.ResetMatchStatus();
 
         var camFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : FindAnyObjectByType<CameraFollow>();
         if (camFollow != null) camFollow.ClearSpectate();
@@ -486,19 +517,26 @@ public class BattleUI : MonoBehaviour
         if (settings != null && settings.IsWaitingForKey)
             settings.TryPollKeyRebind();
 
-        if (!inBattle || MapManager.Loading || hud == null) return;
+        if (!inBattle || MapManager.Loading) return;
+        if (mapManager?.Stats == null)
+        {
+            ResetBattleState();
+            ShowLobby();
+            return;
+        }
+        if (hud == null) return;
 
         if (match == null) match = FindAnyObjectByType<MatchController>();
         if (spawner == null) spawner = FindAnyObjectByType<PlayerSpawner>();
 
         GameModeConfig cfg = mapManager != null ? mapManager.config : null;
         if (cfg != null && cfg.modeType == GameModeType.TeamMatch && match != null && match.enabled)
-            UpdateTeamMatch(cfg);
-        else
-            UpdateFreeForAll(cfg);
+            UpdateTeamMatch();
+        else if (mapManager.FreeForAll != null)
+            UpdateFreeForAll(mapManager.FreeForAll);
     }
 
-    void UpdateTeamMatch(GameModeConfig cfg)
+    void UpdateTeamMatch()
     {
         if (match.Current == MatchController.State.Finished)
         {
@@ -506,7 +544,7 @@ public class BattleUI : MonoBehaviour
             if (!resultShown)
             {
                 resultShown = true;
-                ShowTeamResult();
+                result?.ShowTeamResult(mapManager.Result);
             }
             return;
         }
@@ -516,7 +554,8 @@ public class BattleUI : MonoBehaviour
         int enemyTeam = myTeam == 0 ? 1 : 0;
 
         hud.SetVisible(true);
-        hud.SetScore(match.Kills(myTeam), match.Kills(enemyTeam), cfg.killsToWin, match.TimeLeft);
+        hud.SetTeamScore(match.Kills(myTeam), match.Kills(enemyTeam), match.KillGoal, match.TimeLeft,
+            match.Current == MatchController.State.Overtime);
 
         if (match.Current == MatchController.State.Countdown)
             hud.SetBanner(match.CountdownNumber.ToString());
@@ -528,122 +567,135 @@ public class BattleUI : MonoBehaviour
         UpdateHumanStatus();
     }
 
-    void UpdateFreeForAll(GameModeConfig cfg)
+    void UpdateFreeForAll(FreeForAllController survival)
     {
-        int alive = 0;
-        bool humanAlive = false;
-        PlayerIdentity fallbackAlive = null;
-
-        foreach (PlayerIdentity id in PlayerIdentity.All)
-        {
-            if (id.TryGetComponent(out Health h) && h.IsDead) continue;
-            alive++;
-            if (!id.isBot) humanAlive = true;
-            else if (fallbackAlive == null) fallbackAlive = id;
-        }
-
-        if (humanEliminated && alive > 1)
-        {
-            if (spectateTarget == null || (spectateTarget.TryGetComponent(out Health sh) && sh.IsDead))
-                StartSpectating(fallbackAlive);
-
-            hud.SetVisible(true);
-            hud.SetBanner("");
-            hud.SetSpectating(true, FormatFighterName(spectateTarget));
-            hud.SetScore(alive, cfg != null ? cfg.freeForAllPlayers : 10, cfg != null ? cfg.freeForAllPlayers : 10, 0f);
-            return;
-        }
-
-        if ((!humanAlive && !spectating) || alive <= 1)
+        MatchResult outcome = survival.Result;
+        if (outcome != null)
         {
             hud.SetVisible(false);
-            if (!resultShown)
-            {
-                resultShown = true;
-                Time.timeScale = 0f;
-                string outcome = humanAlive ? "VICTORY" : "DEFEAT";
-                string reason = humanAlive ? "Last fighter standing" : "Eliminated";
-                ShowGenericResult(outcome, reason, alive, cfg != null ? cfg.freeForAllPlayers : 10);
-            }
+            if (resultShown) return;
+
+            resultShown = true;
+            UpdateSpectateCamera(null);
+            SetMusic(null);
+            if (zoneAudio != null) zoneAudio.Stop();
+            result?.ShowSurvivalResult(outcome, survival.HumanElimination);
             return;
         }
 
-        hud.SetVisible(true);
-        hud.SetSpectating(false, null);
-        hud.SetBanner("");
-        hud.SetScore(alive, cfg != null ? cfg.freeForAllPlayers : 10, cfg != null ? cfg.freeForAllPlayers : 10, 0f);
-        UpdateHumanStatus();
+        MatchParticipantStats elimination = survival.HumanElimination;
+        if (elimination != null && survivalScreen == SurvivalScreen.Playing)
+        {
+            if (result != null) ShowPersonalResult(survival);
+            else survivalScreen = SurvivalScreen.Spectating;
+        }
+
+        if (survivalScreen != SurvivalScreen.Elimination)
+        {
+            hud.SetVisible(true);
+            PlayerIdentity target = survivalScreen == SurvivalScreen.Spectating ? survival.SpectateTarget : null;
+            UpdateSpectateCamera(target);
+            hud.SetSpectating(target != null, target != null ? FormatFighterName(target) : null,
+                elimination?.Place, survival.ParticipantCount);
+        }
+
+        ZoneController zone = survival.Zone;
+        bool zoneActive = zone != null && zone.IsActive;
+        Transform human = spawner != null ? spawner.Human : null;
+        bool outsideZone = zoneActive && elimination == null && human != null && !zone.IsInside(human.position);
+        hud.SetSurvivalStatus(survival.AliveCount, survival.ParticipantCount,
+            zoneActive ? zone.CurrentPhase : (ZoneController.Phase?)null,
+            zoneActive ? zone.SecondsUntilShrink : 0f, outsideZone);
+        if (zoneActive && zone.Stage > lastZoneCueStage)
+        {
+            lastZoneCueStage = zone.Stage;
+            if (zoneAudio != null && zoneAudio.clip != null) zoneAudio.Play();
+        }
+
+        double? duelStarted = survival.FinalDuelStartedAt;
+        bool showDuel = duelStarted.HasValue && Time.timeAsDouble - duelStarted.Value < FinalDuelBannerSeconds;
+        hud.SetBanner(showDuel ? "FINAL DUEL" : "");
+        if (duelStarted.HasValue) SetMusic(finalDuelMusic);
+        if (elimination == null) UpdateHumanStatus();
+    }
+
+    void ShowPersonalResult(FreeForAllController survival)
+    {
+        survivalScreen = SurvivalScreen.Elimination;
+        PlayerInput.Move = Vector2.zero;
+        hud.SetVisible(false);
+        UpdateSpectateCamera(null);
+        result.ShowElimination(survival.HumanElimination, survival.ParticipantCount, mapManager.Stats.MapName);
+    }
+
+    void OpenPersonalResult()
+    {
+        FreeForAllController survival = mapManager?.FreeForAll;
+        if (survivalScreen == SurvivalScreen.Spectating && survival?.HumanElimination != null
+            && survival.Result == null && result != null)
+            ShowPersonalResult(survival);
+    }
+
+    void StartWatching()
+    {
+        FreeForAllController survival = mapManager?.FreeForAll;
+        if (survivalScreen != SurvivalScreen.Elimination || survival?.SpectateTarget == null
+            || survival.Result != null) return;
+
+        survivalScreen = SurvivalScreen.Spectating;
+        result.SetVisible(false);
+        UpdateSpectateCamera(survival.SpectateTarget);
+    }
+
+    void CycleSpectator(bool forward)
+    {
+        FreeForAllController survival = mapManager?.FreeForAll;
+        if (survivalScreen != SurvivalScreen.Spectating || survival == null || survival.Result != null) return;
+
+        survival.CycleSpectateTarget(forward);
+        UpdateSpectateCamera(survival.SpectateTarget);
+    }
+
+    void UpdateSpectateCamera(PlayerIdentity target)
+    {
+        if (ReferenceEquals(presentedSpectateTarget, target)) return;
+        presentedSpectateTarget = target;
+
+        var cameraFollow = Camera.main != null
+            ? Camera.main.GetComponent<CameraFollow>()
+            : FindAnyObjectByType<CameraFollow>();
+        if (cameraFollow == null) return;
+
+        if (target != null) cameraFollow.SetSpectateTarget(target.transform);
+        else cameraFollow.ClearSpectate();
     }
 
     void OnFighterKilled(PlayerIdentity victim, PlayerIdentity killer)
     {
-        if (!inBattle || hud == null || victim == null) return;
+        if (!inBattle || hud == null || victim == null || victim.IsSummoned) return;
 
         string killerText = FormatFighterName(killer);
         string victimText = FormatFighterName(victim);
         Color killerColor = ResolveFeedColor(killer);
         Color victimColor = ResolveFeedColor(victim);
         hud.AddKill(killerText, killerColor, victimText, victimColor);
-
-        GameModeConfig cfg = mapManager != null ? mapManager.config : null;
-        if (cfg == null || cfg.modeType != GameModeType.FreeForAll) return;
-
-        if (!victim.isBot)
-        {
-            humanEliminated = true;
-            PlayerIdentity next = PickSpectateTarget(killer, victim);
-            if (next != null) StartSpectating(next);
-        }
-        else if (spectating && victim == spectateTarget)
-        {
-            PlayerIdentity next = PickSpectateTarget(killer, victim);
-            if (next != null) StartSpectating(next);
-        }
-    }
-
-    PlayerIdentity PickSpectateTarget(PlayerIdentity preferred, PlayerIdentity excluded)
-    {
-        if (preferred != null && preferred != excluded &&
-            (!preferred.TryGetComponent(out Health ph) || !ph.IsDead))
-        {
-            return preferred;
-        }
-
-        foreach (PlayerIdentity id in PlayerIdentity.All)
-        {
-            if (id == excluded) continue;
-            if (id.TryGetComponent(out Health h) && h.IsDead) continue;
-            return id;
-        }
-        return null;
-    }
-
-    void StartSpectating(PlayerIdentity target)
-    {
-        if (target == null) return;
-        spectating = true;
-        spectateTarget = target;
-        hud?.SetSpectating(true, FormatFighterName(target));
-
-        var camFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : FindAnyObjectByType<CameraFollow>();
-        if (camFollow != null) camFollow.SetSpectateTarget(target.transform);
     }
 
     static string FormatFighterName(PlayerIdentity id)
     {
-        if (id == null) return "GAS ZONE";
+        if (ReferenceEquals(id, null)) return "GAS ZONE";
         string hero = id.hero != null ? id.hero.heroName.ToUpperInvariant() : "FIGHTER";
         return id.isBot ? hero : "YOU (" + hero + ")";
     }
 
     Color ResolveFeedColor(PlayerIdentity id)
     {
-        if (id == null) return new Color(0.65f, 0.72f, 0.78f);
+        if (ReferenceEquals(id, null)) return new Color(0.65f, 0.72f, 0.78f);
         if (!id.isBot) return new Color(0.35f, 0.90f, 0.50f);
 
         if (spawner != null && spawner.Human != null &&
             spawner.Human.TryGetComponent(out PlayerIdentity humanId) &&
-            !humanId.IsEnemyOf(id))
+            humanId.teamId == id.teamId)
         {
             return new Color(0.38f, 0.66f, 1f);
         }
@@ -668,11 +720,7 @@ public class BattleUI : MonoBehaviour
 
     void OnSuperClicked()
     {
-        if (spawner != null && spawner.Human != null &&
-            spawner.Human.TryGetComponent(out PlayerShooting shooting))
-        {
-            shooting.TriggerSuperFromUi();
-        }
+        GetHumanShooting()?.TriggerSuperFromUi();
     }
 
     int GetHumanTeam()
@@ -680,30 +728,5 @@ public class BattleUI : MonoBehaviour
         if (spawner != null && spawner.Human != null && spawner.Human.TryGetComponent(out PlayerIdentity id))
             return id.teamId;
         return -1;
-    }
-
-    void ShowTeamResult()
-    {
-        if (result == null) return;
-
-        int humanTeam = GetHumanTeam();
-        int myTeam = humanTeam >= 0 ? humanTeam : 0;
-        int enemyTeam = myTeam == 0 ? 1 : 0;
-
-        string outcome;
-        if (match.WinnerTeam == MatchController.Draw) outcome = "DRAW";
-        else if (humanTeam >= 0) outcome = match.WinnerTeam == humanTeam ? "VICTORY" : "DEFEAT";
-        else outcome = "TEAM " + (match.WinnerTeam + 1) + " WINS";
-
-        string reasonText = match.Reason == MatchController.EndReason.TimeUp ? "Time is up" : "Kill limit reached";
-        ShowGenericResult(outcome, reasonText, match.Kills(myTeam), match.Kills(enemyTeam));
-    }
-
-    void ShowGenericResult(string outcome, string reasonText, int leftScore, int rightScore)
-    {
-        if (result == null) return;
-        UiModels.HeroOption heroOpt = heroOptions != null && selectedHeroIndex < heroOptions.Length ? heroOptions[selectedHeroIndex] : null;
-        UiModels.MapOption mapOpt = mapOptions != null && selectedMapIndex < mapOptions.Length ? mapOptions[selectedMapIndex] : null;
-        result.ShowResult(outcome, reasonText, leftScore, rightScore, mapOpt, heroOpt);
     }
 }

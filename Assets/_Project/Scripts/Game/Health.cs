@@ -4,6 +4,7 @@ using UnityEngine;
 public class Health : MonoBehaviour
 {
     public static event System.Action<PlayerIdentity, PlayerIdentity> Killed;
+    public static event System.Action<PlayerIdentity, PlayerIdentity, int> DamageApplied;
 
     public int maxHp = 3000;
     public int currentHp;
@@ -38,6 +39,7 @@ public class Health : MonoBehaviour
     static void ResetStatics()
     {
         Killed = null;
+        DamageApplied = null;
         fallbackLitMaterial = null;
     }
 
@@ -117,26 +119,33 @@ public class Health : MonoBehaviour
         }
     }
 
-    public void TakeDamage(int damage, bool reveal = true, PlayerIdentity attacker = null)
+    public int TakeDamage(int damage, bool reveal = true, PlayerIdentity attacker = null,
+        DamageKind kind = DamageKind.Direct, Vector3? sourcePoint = null)
     {
-        if (IsDead || _invulnerableTimer > 0f) return;
+        if (Time.timeScale <= 0f || IsDead || _invulnerableTimer > 0f || currentHp <= 0 || damage <= 0) return 0;
 
-        currentHp -= damage;
+        HeroAbilities abilities = _shooter != null ? _shooter.Abilities : null;
+        if (abilities != null) damage = abilities.ReduceDamage(damage, attacker, kind, sourcePoint);
+
+        int hpLost = Mathf.Min(currentHp, damage);
+        currentHp -= hpLost;
+        IsDead = currentHp == 0;
+        PlayerIdentity victim = _identity != null ? _identity : GetComponent<PlayerIdentity>();
 
         if (reveal && TryGetComponent(out GrassStealth stealth))
             stealth.RevealTemporarily(1.5f);
 
-        if (currentHp <= 0)
-        {
-            IsDead = true;
-            currentHp = 0;
-            UpdateBar();
-            if (Killed != null) Killed(_identity != null ? _identity : GetComponent<PlayerIdentity>(), attacker);
-            StartCoroutine(DieRoutine());
-            return;
-        }
+        HitFx.Damage(this, damage, attacker);
+        DamageApplied?.Invoke(victim, attacker, hpLost);
 
         UpdateBar();
+        if (IsDead)
+        {
+            if (abilities != null) abilities.ResetLife();
+            Killed?.Invoke(victim, attacker);
+            StartCoroutine(DieRoutine());
+        }
+        return hpLost;
     }
 
     public void Heal(int amount)

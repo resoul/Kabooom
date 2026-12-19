@@ -144,7 +144,44 @@
     margin-top: 2px;
 }
 
+.survival-status {
+    align-items: center;
+}
+
+.survival-status__zone {
+    align-items: center;
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left-width: 1px;
+    border-left-color: rgba(255, 255, 255, 0.16);
+}
+
+.survival-status__phase {
+    font-size: 16px;
+    color: rgb(219, 237, 197);
+    -unity-font-style: bold;
+}
+
+.survival-status__urgent .survival-status__phase,
+.survival-status__urgent .scoreboard__goal {
+    color: rgb(255, 211, 126);
+}
+
+.survival-status__outside {
+    margin-top: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    background-color: rgb(117, 31, 35);
+    color: rgb(255, 244, 244);
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
 .hud__center {
+    position: absolute;
+    top: 32%;
+    left: 48px;
+    right: 48px;
     align-items: center;
     justify-content: center;
 }
@@ -311,19 +348,19 @@
     right: 0;
     bottom: 42px;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
 }
 
-.spectate-bar__tag {
-    font-size: 12px;
-    letter-spacing: 2px;
-    color: rgb(18, 20, 28);
-    background-color: rgb(250, 176, 127);
-    padding: 6px 12px;
-    border-radius: 6px;
-    -unity-font-style: bold;
+.spectate-bar__place {
+    font-size: 14px;
+    color: rgb(255, 224, 163);
+    background-color: rgba(18, 20, 28, 0.85);
+    border-radius: 8px;
+    padding: 8px 12px;
     margin-right: 12px;
+    -unity-font-style: bold;
 }
 
 .spectate-bar__name {
@@ -348,7 +385,8 @@
     font-size: 13px;
     letter-spacing: 2px;
     -unity-font-style: bold;
-    padding: 10px 18px;
+    padding: 10px 14px;
+    margin: 4px;
 }
 
 .spectate-bar__btn:hover {
@@ -428,7 +466,9 @@
 }
 
 .hud--touch .hud__hero-pill {
-    align-self: flex-start;
+    position: absolute;
+    left: 0;
+    top: 66px;
 }
 
 .hud--touch .super-btn {

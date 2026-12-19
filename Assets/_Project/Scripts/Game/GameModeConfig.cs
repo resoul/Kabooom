@@ -23,6 +23,15 @@ public class GameModeConfig : ScriptableObject
     public float matchDuration = 180f;
     public int killsToWin = 20;
     public int countdownSeconds = 3;
+    [Tooltip("Use the 120-second, 12-kill playtest preset.")]
+    public bool useFastTeamRules;
+    [Range(0f, 30f)]
+    [Tooltip("Overtime after a tied regulation clock. Zero disables overtime.")]
+    public float overtimeSeconds;
+
+    public float TeamRegulationSeconds => useFastTeamRules ? 120f : matchDuration;
+    public int TeamKillGoal => useFastTeamRules ? 12 : killsToWin;
+    public float TeamOvertimeSeconds => Mathf.Clamp(overtimeSeconds, 0f, 30f);
 
     [Header("Free For All")]
     public int freeForAllPlayers = 10;

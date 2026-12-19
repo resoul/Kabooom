@@ -9,7 +9,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <ui:VisualElement class="scoreboard">
+            <ui:VisualElement name="team-scoreboard" class="scoreboard" style="display: none;" picking-mode="Ignore">
                 <ui:VisualElement class="scoreboard__team scoreboard__team--blue">
                     <ui:Label text="YOU" class="scoreboard__tag" />
                     <ui:Label name="score-blue" text="12" class="scoreboard__score" />
@@ -26,20 +26,34 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
+            <ui:VisualElement name="survival-status" class="survival-status" style="display: none;" picking-mode="Ignore">
+                <ui:VisualElement class="scoreboard" picking-mode="Ignore">
+                    <ui:Label name="survival-alive" class="scoreboard__timer" picking-mode="Ignore" />
+                    <ui:VisualElement name="survival-zone" class="survival-status__zone" picking-mode="Ignore">
+                        <ui:Label name="zone-phase" class="survival-status__phase" picking-mode="Ignore" />
+                        <ui:Label name="zone-timer" class="scoreboard__goal" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="zone-outside" text="RETURN TO THE SAFE ZONE" class="survival-status__outside" picking-mode="Ignore" />
+            </ui:VisualElement>
+
             <ui:VisualElement class="hud__top-right">
                 <ui:Button name="finish-btn" text="END MATCH" class="hud__exit" />
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:VisualElement class="hud__center">
-            <ui:Label name="banner" text="" class="hud__banner" />
+        <ui:VisualElement class="hud__center" picking-mode="Ignore">
+            <ui:Label name="banner" text="" class="hud__banner" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <ui:VisualElement name="kill-feed" class="kill-feed" />
 
         <ui:VisualElement name="spectate-bar" class="spectate-bar">
-            <ui:Label text="SPECTATING" class="spectate-bar__tag" />
-            <ui:Label name="spectate-name" text="BARBARIAN" class="spectate-bar__name" />
+            <ui:Label name="spectate-place" class="spectate-bar__place" picking-mode="Ignore" />
+            <ui:Button name="spectate-previous-btn" text="PREV" class="spectate-bar__btn" />
+            <ui:Label name="spectate-name" class="spectate-bar__name" />
+            <ui:Button name="spectate-next-btn" text="NEXT" class="spectate-bar__btn" />
+            <ui:Button name="spectate-result-btn" text="RESULT" class="spectate-bar__btn" />
             <ui:Button name="spectate-leave-btn" text="LEAVE" class="spectate-bar__btn" />
         </ui:VisualElement>
 

@@ -20,6 +20,7 @@ public class AreaSuperBarrage : MonoBehaviour
     readonly List<FallingProjectile> activeProjectiles = new List<FallingProjectile>();
 
     PlayerIdentity attacker;
+    int? attackerTeam;
     GameObject projectilePrefab;
     Color accentColor;
     Vector3 center;
@@ -27,6 +28,7 @@ public class AreaSuperBarrage : MonoBehaviour
     float duration;
     int totalCount;
     int damagePerHit;
+    bool respectMarkedArea;
 
     int spawnedCount;
     float elapsed;
@@ -63,8 +65,8 @@ public class AreaSuperBarrage : MonoBehaviour
         return mat;
     }
 
-    public static void Spawn(Vector3 targetCenter, float radius, float duration, int volleyCount,
-        int totalDamage, PlayerIdentity attacker, GameObject projectilePrefab, Color color)
+    public static AreaSuperBarrage Spawn(Vector3 targetCenter, float radius, float duration, int volleyCount,
+        int totalDamage, PlayerIdentity attacker, GameObject projectilePrefab, Color color, bool respectMarkedArea = false)
     {
         var go = new GameObject("AreaSuperBarrage");
         targetCenter.y = 0.04f;
@@ -77,9 +79,12 @@ public class AreaSuperBarrage : MonoBehaviour
         barrage.totalCount = Mathf.Max(1, volleyCount);
         barrage.damagePerHit = Mathf.Max(50, Mathf.RoundToInt((float)totalDamage / Mathf.Max(1, volleyCount / 3)));
         barrage.attacker = attacker;
+        barrage.attackerTeam = attacker != null ? attacker.teamId : (int?)null;
         barrage.projectilePrefab = projectilePrefab;
         barrage.accentColor = color;
+        barrage.respectMarkedArea = respectMarkedArea;
         barrage.CreateZoneDisc();
+        return barrage;
     }
 
     void OnDestroy()
@@ -196,13 +201,20 @@ public class AreaSuperBarrage : MonoBehaviour
         float maxSqr = ImpactRadius * ImpactRadius;
         foreach (PlayerIdentity other in PlayerIdentity.All)
         {
-            if (attacker != null && (other == attacker || !attacker.IsEnemyOf(other))) continue;
+            if (other.teamId == attackerTeam) continue;
             if (!other.TryGetComponent(out Health health) || health.IsDead) continue;
 
             Vector3 d = other.transform.position - point;
             d.y = 0f;
-            if (d.sqrMagnitude <= maxSqr)
-                health.TakeDamage(damagePerHit, true, attacker);
+            if (d.sqrMagnitude > maxSqr) continue;
+            if (respectMarkedArea)
+            {
+                Vector3 fromCenter = other.transform.position - center;
+                fromCenter.y = 0f;
+                if (fromCenter.sqrMagnitude > areaRadius * areaRadius
+                    || HeroAbilities.CoverBetween(point, other.transform.position)) continue;
+            }
+            health.TakeDamage(damagePerHit, true, attacker, DamageKind.Secondary);
         }
 
         Collider[] nearby = Physics.OverlapSphere(point, ImpactRadius, ~0, QueryTriggerInteraction.Ignore);
@@ -216,6 +228,7 @@ public class AreaSuperBarrage : MonoBehaviour
         if (!isArrow)
             SpawnBlastRing(point);
 
+        CameraShake.AddAt(point, isArrow ? 0.3f : 0.6f);
         BattleVfx.Explosion(point, accentColor, isArrow ? 0.65f : 1.05f);
     }
 

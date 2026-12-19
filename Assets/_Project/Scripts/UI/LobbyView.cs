@@ -98,7 +98,9 @@ public class LobbyView
         {
             modeBadge.text = map.modeTag;
             mapName.text = map.name;
-            mapMeta.text = map.modeLabel + " • " + map.players + " Players";
+            string objective = map.teamObjective;
+            mapMeta.text = map.modeLabel + " • " + map.players + " Players" +
+                (objective != null ? " • " + objective : "");
         }
     }
 

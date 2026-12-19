@@ -46,6 +46,8 @@ public static class BattleUiSetup
         battleUi.heroes = LoadHeroes();
         battleUi.maps = LoadMaps();
         battleUi.menuMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/lobby.mp3");
+        battleUi.finalDuelMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/final-duel.wav");
+        battleUi.zoneShrinkCue = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/zone-shrink.wav");
 
         EnsureMapMaterials();
 

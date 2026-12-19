@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7962571918eb413e8b818d59af618391, type: 3}
+  m_Name: ShieldDash
+  m_EditorClassIdentifier:
+  abilityName: Shield Dash
+  description: Hold and aim a direction. Dash after a warning, pushing each enemy once. Cover stops the dash.
+  kind: 0
+  range: 4.5
+  radius: 0.9
+  windup: 0.25
+  duration: 0.22
+  damageMultiplier: 1
+  knockbackDistance: 1.1
+  lingeringDamageMultiplier: 0
+  lingeringTicks: 3

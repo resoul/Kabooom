@@ -1,22 +1,56 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="root" class="result">
         <ui:VisualElement class="result__card">
-            <ui:Label name="title" text="VICTORY" class="result__title result__title--victory" />
-            <ui:Label name="reason" text="Kill limit reached" class="result__reason" />
+            <ui:Label name="title" class="result__title" />
+            <ui:Label name="reason" class="result__reason" />
+            <ui:Label name="map-info" class="result__meta-text" />
 
-            <ui:VisualElement class="result__score-box">
-                <ui:Label name="score-blue" text="20" class="result__score result__score--blue" />
-                <ui:Label text=":" class="result__colon" />
-                <ui:Label name="score-red" text="14" class="result__score result__score--red" />
-            </ui:VisualElement>
+            <ui:ScrollView name="result-content" class="result__content" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement name="team-result">
+                    <ui:VisualElement class="result__score-box">
+                        <ui:Label name="score-blue" class="result__score result__score--blue" />
+                        <ui:Label text=":" class="result__colon" />
+                        <ui:Label name="score-red" class="result__score result__score--red" />
+                    </ui:VisualElement>
+                    <ui:Label name="mvp-info" class="result__mvp" />
+                    <ui:VisualElement class="result__table-row result__table-header">
+                        <ui:Label text="FIGHTER" class="result__fighter" />
+                        <ui:Label text="TEAM" class="result__team" />
+                        <ui:Label text="KILLS" class="result__stat" />
+                        <ui:Label text="DEATHS" class="result__stat" />
+                        <ui:Label text="DAMAGE" class="result__stat" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="team-player-rows" />
+                </ui:VisualElement>
 
-            <ui:VisualElement class="result__meta">
-                <ui:Label name="map-info" text="3v3 • Gen3v3" class="result__meta-text" />
-                <ui:Label name="hero-info" text="KNIGHT • MELEE" class="result__meta-text" />
-            </ui:VisualElement>
+                <ui:VisualElement name="survival-result" class="result__survival">
+                    <ui:Label name="winner-info" class="result__winner" />
+                    <ui:VisualElement name="personal-result" class="result__personal">
+                        <ui:Label name="survival-place" class="result__place" />
+                        <ui:Label name="hero-info" class="result__hero" />
+                        <ui:VisualElement class="result__personal-row">
+                            <ui:Label text="Kills" />
+                            <ui:Label name="survival-kills" class="result__personal-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="result__personal-row">
+                            <ui:Label text="Damage" />
+                            <ui:Label name="survival-damage" class="result__personal-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="result__personal-row">
+                            <ui:Label text="Survival" />
+                            <ui:Label name="survival-time" class="result__personal-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="result__personal-row">
+                            <ui:Label text="Coins" />
+                            <ui:Label name="survival-coins" class="result__personal-value" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
 
             <ui:VisualElement class="result__actions">
                 <ui:Button name="lobby-btn" text="LOBBY" class="result__btn result__btn--secondary" />
+                <ui:Button name="watch-btn" text="WATCH" class="result__btn result__btn--secondary" />
                 <ui:Button name="replay-btn" text="PLAY AGAIN" class="result__btn result__btn--primary" />
             </ui:VisualElement>
         </ui:VisualElement>

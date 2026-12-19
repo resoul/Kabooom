@@ -9,6 +9,10 @@ public class PlayerIdentity : MonoBehaviour
     public int slot;
     public bool isBot;
     public HeroDefinition hero;
+    public System.Guid FighterId { get; } = System.Guid.NewGuid();
+    public PlayerIdentity Summoner { get; internal set; }
+    public bool IsSummoned => !ReferenceEquals(Summoner, null);
+    public PlayerIdentity DamageOwner => IsSummoned ? Summoner : this;
 
     void OnEnable()
     {

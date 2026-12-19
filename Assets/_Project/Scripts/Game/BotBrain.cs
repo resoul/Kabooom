@@ -78,6 +78,9 @@ public class BotBrain : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale <= 0f) return;
+        if (identity.IsSummoned && (identity.Summoner == null
+            || (identity.Summoner.TryGetComponent(out Health summoner) && summoner.IsDead))) return;
         if (health != null && health.IsDead)
         {
             wasDead = true;
@@ -86,6 +89,8 @@ public class BotBrain : MonoBehaviour
 
         if (!MapNavMesh.Ready) return;
         if (!EnsureAgent()) return;
+        agent.speed = CurrentMoveSpeed;
+        if (shooter != null && shooter.AbilityLocksMovement) return;
 
         if (wasDead)
         {
@@ -153,7 +158,7 @@ public class BotBrain : MonoBehaviour
             Move(false);
         }
 
-        TryAttack(toTarget, distance);
+        TryAttack();
     }
 
     void UpdateStrafeState(float distance)
@@ -194,7 +199,7 @@ public class BotBrain : MonoBehaviour
         if (distance < stopDistance * 0.7f) radial = -forward;
         else if (distance > stopDistance) radial = forward * 0.5f;
 
-        float step = moveSpeed * Time.deltaTime;
+        float step = CurrentMoveSpeed * Time.deltaTime;
         float moved = MoveDirect(side + radial);
 
         if (moved < step * 0.3f)
@@ -249,29 +254,36 @@ public class BotBrain : MonoBehaviour
         if (direction.sqrMagnitude < 0.0001f) return 0f;
 
         Vector3 before = transform.position;
-        controller.Move(direction.normalized * (moveSpeed * Time.deltaTime));
+        controller.Move(direction.normalized * (CurrentMoveSpeed * Time.deltaTime));
         agent.nextPosition = transform.position;
         return (transform.position - before).magnitude;
     }
 
-    void TryAttack(Vector3 toTarget, float distance)
+    float CurrentMoveSpeed => moveSpeed * (shooter != null ? shooter.MoveSpeedMultiplier : 1f);
+
+    void TryAttack()
     {
-        if (shooter == null) return;
-        if (distance > shooter.range) return;
+        if (shooter == null || target == null) return;
+
+        Vector3 toTarget = target.transform.position - transform.position;
+        toTarget.y = 0f;
+        float distance = toTarget.magnitude;
+        bool canUseSuper = shooter.SuperReady && distance <= shooter.SuperReach;
+        bool canShoot = shooter.Ready && distance <= shooter.range;
+        if (!canUseSuper && !canShoot) return;
         if (!shooter.HasLineOfFire(target)) return;
 
         Quaternion error = Quaternion.Euler(0f, Random.Range(-aimErrorDegrees, aimErrorDegrees), 0f);
-        if (shooter.SuperReady)
+        if (canUseSuper)
         {
-            if (shooter.isAreaSuper && distance <= shooter.superCastRange + shooter.superAreaRadius * 0.5f)
-                shooter.TryUseSuperAt(target.transform.position);
-            else if (!shooter.isAreaSuper)
-                shooter.TryUseSuper(error * toTarget);
+            bool usedSuper = shooter.UsesTargetedSuper ? shooter.TryUseSuperOn(target)
+                : shooter.UsesGroundSuper
+                ? shooter.TryUseSuperAt(target.transform.position)
+                : shooter.TryUseSuper(error * toTarget);
+            if (usedSuper) return;
         }
-        else if (shooter.Ready)
-        {
-            shooter.TryShoot(error * toTarget);
-        }
+
+        if (canShoot) shooter.TryShoot(error * toTarget);
     }
 
     bool EnsureAgent()
@@ -335,7 +347,7 @@ public class BotBrain : MonoBehaviour
         if (velocity.sqrMagnitude > 0.05f)
         {
             Vector3 direction = velocity.normalized;
-            controller.Move(direction * (moveSpeed * Time.deltaTime));
+            controller.Move(direction * (CurrentMoveSpeed * Time.deltaTime));
 
             if (faceMoveDirection)
                 transform.rotation = Quaternion.Slerp(transform.rotation,

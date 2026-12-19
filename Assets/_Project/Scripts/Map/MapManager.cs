@@ -64,6 +64,13 @@ public class MapManager : MonoBehaviour
     public int lastSeed;
 
     public MapGrid CurrentGrid { get; private set; }
+    public MatchStats Stats { get; private set; }
+    public FreeForAllController FreeForAll { get; private set; }
+    public MatchResult Result => Stats?.Result;
+
+    Coroutine loadRoutine;
+    bool loadingScreenVisible;
+    bool externalLoadingScreen;
 
     public static bool Loading { get; private set; }
     public static event System.Action<string> LoadingStarted;
@@ -90,7 +97,7 @@ public class MapManager : MonoBehaviour
         if (Application.isPlaying)
         {
             var spawner = FindAnyObjectByType<PlayerSpawner>();
-            StartCoroutine(LoadRoutine(seed, spawner != null && spawner.spawnOnStart));
+            loadRoutine = StartCoroutine(LoadRoutine(seed, spawner != null && spawner.spawnOnStart));
         }
         else
         {
@@ -98,9 +105,14 @@ public class MapManager : MonoBehaviour
         }
     }
 
+    void OnDisable()
+    {
+        CancelLoad();
+        StopMatch();
+    }
+
     void OnDestroy()
     {
-        Loading = false;
         MapNavMesh.Clear();
         MapQuery.Grid = null;
     }
@@ -120,7 +132,7 @@ public class MapManager : MonoBehaviour
         }
 
         if (Loading) return;
-        StartCoroutine(LoadRoutine(forcedSeed, true));
+        loadRoutine = StartCoroutine(LoadRoutine(forcedSeed, true));
     }
 
     [ContextMenu("New Match (random map)")]
@@ -131,11 +143,32 @@ public class MapManager : MonoBehaviour
 
     public void ClearMatch()
     {
-        var zone = GetComponent<ZoneController>();
-        if (zone != null) zone.Stop();
+        CancelLoad();
+        ClearMatchContent();
+    }
+
+    void StopMatch()
+    {
+        FreeForAll?.Dispose();
+        FreeForAll = null;
 
         var match = GetComponent<MatchController>();
         if (match != null) match.Stop();
+
+        if (Stats != null)
+        {
+            Stats.Dispose();
+            Stats = null;
+            Time.timeScale = 1f;
+        }
+
+        var zone = GetComponent<ZoneController>();
+        if (zone != null) zone.Stop();
+    }
+
+    void ClearMatchContent()
+    {
+        StopMatch();
 
         var spawner = FindAnyObjectByType<PlayerSpawner>();
         if (spawner != null) spawner.ClearPlayers();
@@ -159,15 +192,17 @@ public class MapManager : MonoBehaviour
 
     IEnumerator LoadRoutine(int requestedSeed, bool respawnPlayers)
     {
+        ClearMatchContent();
         Loading = true;
-        bool screen = showLoadingScreen;
-        bool useExternal = BattleUI.IsActive;
+        Time.timeScale = 0f;
+        loadingScreenVisible = showLoadingScreen;
+        externalLoadingScreen = BattleUI.IsActive;
 
         try
         {
-            if (screen)
+            if (loadingScreenVisible)
             {
-                if (useExternal) LoadingStarted?.Invoke("Preparing");
+                if (externalLoadingScreen) LoadingStarted?.Invoke("Preparing");
                 else LoadingScreen.Show("Preparing");
             }
             yield return null;
@@ -179,16 +214,35 @@ public class MapManager : MonoBehaviour
 
             float wait = minLoadingTime - (Time.realtimeSinceStartup - started);
             if (wait > 0f) yield return new WaitForSecondsRealtime(wait);
+
+            if (config != null && config.map != null)
+                BeginMatch();
         }
         finally
         {
-            Loading = false;
-            if (screen)
-            {
-                if (useExternal) LoadingFinished?.Invoke();
-                else LoadingScreen.Hide();
-            }
+            FinishLoading();
         }
+    }
+
+    void CancelLoad()
+    {
+        if (loadRoutine == null) return;
+
+        StopCoroutine(loadRoutine);
+        FinishLoading();
+    }
+
+    void FinishLoading()
+    {
+        loadRoutine = null;
+        if (!Loading) return;
+
+        Loading = false;
+        if (Stats == null) Time.timeScale = 1f;
+        if (!loadingScreenVisible) return;
+
+        if (externalLoadingScreen) LoadingFinished?.Invoke();
+        else LoadingScreen.Hide();
     }
 
     static void Report(float progress, string message)
@@ -258,11 +312,6 @@ public class MapManager : MonoBehaviour
         Report(0.85f, "Spawning fighters");
         yield return null;
 
-        if (Application.isPlaying)
-        {
-            UpdateZone(grid);
-            UpdateMatch();
-        }
         Debug.Log("MapManager: built '" + config.map.name + "' " + grid.Cols + "x" + grid.Rows + ", seed " + s);
 
         if (respawnPlayers && Application.isPlaying)
@@ -270,38 +319,44 @@ public class MapManager : MonoBehaviour
             var spawner = FindAnyObjectByType<PlayerSpawner>();
             if (spawner != null) spawner.SpawnPlayers();
         }
-
-        Report(1f, "Ready");
     }
 
-    void UpdateZone(MapGrid grid)
+    ZoneController StartZone(MapGrid grid)
     {
+        if (!useZone) return null;
+
         ZoneController zone = GetComponent<ZoneController>();
-        bool wanted = useZone && config.modeType == GameModeType.FreeForAll;
-
-        if (!wanted)
-        {
-            if (zone != null) zone.Stop();
-            return;
-        }
-
         if (zone == null) zone = gameObject.AddComponent<ZoneController>();
         zone.Begin(new Vector2(grid.Cols, grid.Rows) * MapBuilder.Cell, baseMaterial);
+        return zone;
     }
 
-    void UpdateMatch()
+    void BeginMatch()
     {
-        MatchController match = GetComponent<MatchController>();
-        bool wanted = config.modeType == GameModeType.TeamMatch;
-
-        if (!wanted)
+        var spawner = FindAnyObjectByType<PlayerSpawner>();
+        PlayerIdentity[] fighters = spawner != null ? spawner.GetMatchFighters() : System.Array.Empty<PlayerIdentity>();
+        if (config.modeType == GameModeType.FreeForAll && fighters.Length < 2)
         {
-            if (match != null) match.Stop();
+            Debug.LogError($"MapManager: FFA needs at least two fighters. Map '{config.map.name}' with seed {lastSeed} spawned {fighters.Length}.");
+            ClearMatchContent();
             return;
         }
 
-        if (match == null) match = gameObject.AddComponent<MatchController>();
-        match.Begin(config, this);
+        Stats = new MatchStats(config, lastSeed, fighters);
+
+        if (config.modeType == GameModeType.FreeForAll)
+        {
+            Stats.Start();
+            FreeForAll = new FreeForAllController(Stats, fighters, StartZone(CurrentGrid));
+            Time.timeScale = 1f;
+        }
+        else
+        {
+            MatchController match = GetComponent<MatchController>();
+            if (match == null) match = gameObject.AddComponent<MatchController>();
+            match.Begin(config, this, Stats);
+        }
+        Report(1f, "Ready");
     }
 
     void Validate(MapGrid grid)

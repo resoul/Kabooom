@@ -15,14 +15,35 @@ public class GrassStealth : MonoBehaviour
     float revealTimer;
     bool lastVisible = true;
     bool appliedOnce;
+    Vector3 smokeCenter;
+    float smokeRadius;
 
     public bool InGrass { get; private set; }
     public bool VisibleToViewer { get; private set; }
 
     public bool IsConcealed
     {
-        get { return InGrass && revealTimer <= 0f; }
+        get { return revealTimer <= 0f && (InGrass || InSmoke); }
     }
+
+    bool InSmoke
+    {
+        get
+        {
+            if (smokeRadius <= 0f) return false;
+            Vector3 offset = transform.position - smokeCenter;
+            offset.y = 0f;
+            return offset.sqrMagnitude <= smokeRadius * smokeRadius;
+        }
+    }
+
+    internal void SetSmoke(Vector3 center, float radius)
+    {
+        smokeCenter = center;
+        smokeRadius = radius;
+    }
+
+    internal void ClearSmoke() => smokeRadius = 0f;
 
     void Awake()
     {

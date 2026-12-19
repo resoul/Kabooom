@@ -33,8 +33,10 @@ MonoBehaviour:
   playerRadius: 0.34
   damage: 680
   range: 2.2
-  fireCooldown: 0.75
+  fireCooldown: 0.18
   bulletSpeed: 16
   staminaSlots: 3
   staminaRegenSeconds: 1.6
   superCooldown: 15
+  activeAbility: {fileID: 11400000, guid: e418b131529b422b81381f1681f033c5, type: 2}
+  passiveAbility: {fileID: 11400000, guid: 689fb08fb75a45eaa57b215c68c4e9a1, type: 2}

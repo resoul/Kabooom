@@ -13,6 +13,7 @@ public class PlayerSpawner : MonoBehaviour
     const string PlayerTag = "Player";
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
+    readonly List<PlayerIdentity> matchFighters = new List<PlayerIdentity>();
 
     void Start()
     {
@@ -61,6 +62,7 @@ public class PlayerSpawner : MonoBehaviour
     public void ClearPlayers()
     {
         Human = null;
+        matchFighters.Clear();
 
         Transform existing = transform.Find(ContainerName);
         if (existing == null) return;
@@ -69,6 +71,8 @@ public class PlayerSpawner : MonoBehaviour
         existing.gameObject.SetActive(false);
         Dispose(existing.gameObject);
     }
+
+    internal PlayerIdentity[] GetMatchFighters() => matchFighters.ToArray();
 
     static List<SpawnPoint> Collect(SpawnPoint[] all, int teamId, int count)
     {
@@ -120,6 +124,7 @@ public class PlayerSpawner : MonoBehaviour
         identity.slot = point.slot;
         identity.isBot = !human;
         identity.hero = hero;
+        matchFighters.Add(identity);
 
         Health health = player.GetComponent<Health>();
         if (health == null) health = player.AddComponent<Health>();
@@ -137,7 +142,7 @@ public class PlayerSpawner : MonoBehaviour
             shooter.combatType = hero.combatType;
             shooter.damage = hero.damage;
             shooter.range = hero.range;
-            shooter.fireCooldown = hero.fireCooldown;
+            shooter.fireCooldown = hero.AttackInterval;
             shooter.bulletSpeed = hero.bulletSpeed;
             shooter.staminaSlots = hero.staminaSlots;
             shooter.staminaRegenSeconds = hero.staminaRegenSeconds;

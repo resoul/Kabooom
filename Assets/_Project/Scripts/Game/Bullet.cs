@@ -35,9 +35,13 @@ public class Bullet : MonoBehaviour
 
     int teamId;
     GameObject owner;
-    PlayerIdentity attacker;
+    PlayerIdentity attacker; // Captured at launch and retained through impact.
     Shooter shooter;
+    int burstDamage;
+    float burstRadius;
     float travelled;
+    float distanceBonus;
+    bool summonedSource;
 
     public int Serial { get; private set; }
 
@@ -62,7 +66,8 @@ public class Bullet : MonoBehaviour
     }
 
     public static Bullet Fire(Vector3 origin, Vector3 direction, GameObject owner, int teamId,
-        int damage, float speed, float range, Color color, float scale = 0.25f, GameObject visualPrefab = null)
+        int damage, float speed, float range, Color color, float scale = 0.25f, GameObject visualPrefab = null,
+        int burstDamage = 0, float burstRadius = 0f, float distanceBonus = 0f)
     {
         var go = new GameObject("Bullet");
         go.transform.position = origin;
@@ -108,10 +113,17 @@ public class Bullet : MonoBehaviour
         var bullet = go.AddComponent<Bullet>();
         bullet.Serial = ++nextSerial;
         bullet.owner = owner;
-        bullet.attacker = owner != null ? owner.GetComponent<PlayerIdentity>() : null;
+        if (owner != null && owner.TryGetComponent(out PlayerIdentity fighter))
+        {
+            bullet.attacker = fighter.DamageOwner;
+            bullet.summonedSource = fighter.IsSummoned;
+        }
         bullet.shooter = owner != null ? owner.GetComponent<Shooter>() : null;
         bullet.teamId = teamId;
         bullet.damage = damage;
+        bullet.burstDamage = burstDamage;
+        bullet.burstRadius = burstRadius;
+        bullet.distanceBonus = distanceBonus;
         bullet.speed = speed;
         bullet.range = range;
         bullet.accentColor = color;
@@ -140,7 +152,15 @@ public class Bullet : MonoBehaviour
 
     void Update()
     {
-        float step = speed * Time.deltaTime;
+        if (Time.timeScale <= 0f) return;
+        if (summonedSource && (owner == null || !owner.activeInHierarchy || attacker == null
+            || (attacker.TryGetComponent(out Health ownerHealth) && ownerHealth.IsDead)))
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        float step = Mathf.Min(speed * Time.deltaTime, Remaining);
         Vector3 direction = transform.forward;
 
         int count = Physics.SphereCastNonAlloc(transform.position, radius, direction, Buffer, step,
@@ -155,16 +175,21 @@ public class Bullet : MonoBehaviour
 
             if (kind == HitKind.Enemy)
             {
+                int hitDamage = DamageAtDistance(damage, distanceBonus, travelled + hit.distance, range);
                 Health health = hit.collider.GetComponentInParent<Health>();
                 if (health != null)
                 {
-                    health.TakeDamage(damage, true, attacker);
-                    if (shooter != null) shooter.NotifyEnemyHit();
+                    Vector3 attackOrigin = health.transform.position - direction;
+                    int hpLost = health.TakeDamage(hitDamage, true, attacker, DamageKind.Direct, attackOrigin);
+                    if (shooter != null && (!health.TryGetComponent(out PlayerIdentity victim) || !victim.IsSummoned))
+                        shooter.NotifyEnemyHit();
+                    if (hpLost > 0 && burstDamage > 0)
+                        HeroAbilities.Burst(hit.point, burstRadius, burstDamage, attacker, teamId, health);
                 }
                 else
                 {
                     LootCrate crate = hit.collider.GetComponentInParent<LootCrate>();
-                    if (crate != null) crate.TakeDamage(damage, attacker);
+                    if (crate != null) crate.TakeDamage(hitDamage, attacker);
                 }
             }
 
@@ -177,4 +202,11 @@ public class Bullet : MonoBehaviour
         travelled += step;
         if (travelled >= range) Destroy(gameObject);
     }
+
+    internal static int DamageAtDistance(int damage, float bonus, float distance, float maxRange)
+    {
+        if (bonus <= 0f || maxRange <= 0f) return damage;
+        return Mathf.RoundToInt(damage * (1f + bonus * Mathf.Clamp01(distance / maxRange)));
+    }
+
 }

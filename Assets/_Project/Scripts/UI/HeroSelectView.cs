@@ -17,6 +17,8 @@ public class HeroSelectView
     readonly Label detailWeapon;
     readonly Label detailName;
     readonly Label detailDesc;
+    readonly Label detailActive;
+    readonly Label detailPassive;
     readonly Label hpVal;
     readonly Label dmgVal;
     readonly Label rngVal;
@@ -48,6 +50,8 @@ public class HeroSelectView
         detailWeapon = container.Q<Label>("detail-weapon");
         detailName = container.Q<Label>("detail-name");
         detailDesc = container.Q<Label>("detail-desc");
+        detailActive = container.Q<Label>("detail-active");
+        detailPassive = container.Q<Label>("detail-passive");
         hpVal = container.Q<Label>("stat-hp-val");
         dmgVal = container.Q<Label>("stat-dmg-val");
         rngVal = container.Q<Label>("stat-rng-val");
@@ -144,9 +148,13 @@ public class HeroSelectView
             plates[i].EnableInClassList("hero-plate--active", i == previewIndex);
 
         detailRole.text = h.role.ToUpperInvariant();
-        detailWeapon.text = h.combatType;
+        detailWeapon.text = h.weaponSummary;
         detailName.text = h.name.ToUpperInvariant();
         detailDesc.text = h.description;
+        SetAbility(detailActive, h.activeAbility != null ? h.activeAbility.abilityName : null,
+            h.activeAbility != null ? h.activeAbility.description : null);
+        SetAbility(detailPassive, h.passiveAbility != null ? h.passiveAbility.abilityName : null,
+            h.passiveAbility != null ? h.passiveAbility.description : null);
 
         SetStat(hpVal, hpFill, h.health.ToString(), h.health / MaxHealth);
         SetStat(dmgVal, dmgFill, h.damage.ToString(), h.damage / MaxDamage);
@@ -163,5 +171,11 @@ public class HeroSelectView
     {
         valLabel.text = text;
         fill.style.width = Length.Percent(Mathf.Clamp01(norm) * 100f);
+    }
+
+    static void SetAbility(Label label, string name, string description)
+    {
+        label.style.display = name == null ? DisplayStyle.None : DisplayStyle.Flex;
+        label.text = name == null ? "" : name + " · " + description;
     }
 }

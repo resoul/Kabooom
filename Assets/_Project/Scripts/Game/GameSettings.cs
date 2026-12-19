@@ -8,6 +8,7 @@ public static class GameSettings
     const string KeyMasterVolume = "Kabooom_MasterVolume";
     const string KeyAutoFlip = "Kabooom_AutoFlipCamera";
     const string KeyStickScale = "Kabooom_StickScale";
+    const string KeyMouseAim = "Kabooom_MouseAim";
 
     const string KeyBindUp = "Kabooom_KeyUp";
     const string KeyBindDown = "Kabooom_KeyDown";
@@ -51,6 +52,12 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetInt(KeyAutoFlip, 0) == 1;
         set { PlayerPrefs.SetInt(KeyAutoFlip, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+    
+    public static bool MouseAim
+    {
+        get => PlayerPrefs.GetInt(KeyMouseAim, 1) == 1;
+        set { PlayerPrefs.SetInt(KeyMouseAim, value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
     public static float StickScale

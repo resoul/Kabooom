@@ -113,7 +113,15 @@ public static class BattleVfx
             coneAngle: 55f);
     }
 
-    static void SpawnMeshBurst(
+    public static GameObject SmokeCloud(Vector3 center, float radius, float duration)
+    {
+        return SpawnMeshBurst("Vfx_SmokeCloud", center + Vector3.up * 0.45f, GetSphereMesh(),
+            new Color(0.48f, 0.51f, 0.59f), count: 28, minSpeed: 0f, maxSpeed: 0.2f,
+            minSize: 0.55f, maxSize: 1.1f, lifetime: duration, gravity: -0.02f, coneAngle: 60f,
+            spreadRadius: radius * 0.8f);
+    }
+
+    static GameObject SpawnMeshBurst(
         string name,
         Vector3 position,
         Mesh mesh,
@@ -125,7 +133,8 @@ public static class BattleVfx
         float maxSize,
         float lifetime,
         float gravity,
-        float coneAngle)
+        float coneAngle,
+        float spreadRadius = 0.12f)
     {
         var go = new GameObject(name);
         go.transform.position = position;
@@ -154,7 +163,7 @@ public static class BattleVfx
         shape.enabled = true;
         shape.shapeType = ParticleSystemShapeType.Cone;
         shape.angle = coneAngle;
-        shape.radius = 0.12f;
+        shape.radius = spreadRadius;
 
         var sizeLife = ps.sizeOverLifetime;
         sizeLife.enabled = true;
@@ -174,6 +183,7 @@ public static class BattleVfx
         rend.receiveShadows = false;
 
         ps.Play();
+        return go;
     }
 
     static Material GetParticleMaterial()

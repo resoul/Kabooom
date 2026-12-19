@@ -177,6 +177,13 @@
     white-space: normal;
 }
 
+.hero-detail__ability {
+    margin-top: 5px;
+    font-size: 12px;
+    color: rgb(247, 221, 178);
+    white-space: normal;
+}
+
 .hero-detail__stats {
     flex-grow: 1;
     flex-direction: row;

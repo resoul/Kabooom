@@ -10,7 +10,6 @@ public class Shooter : MonoBehaviour
 
     const float MeleeArcDegrees = 115f;
     const float SuperHitBonusSeconds = 1.5f;
-    const float MinBurstCooldown = 0.18f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -22,7 +21,9 @@ public class Shooter : MonoBehaviour
     [Header("Attack")]
     public CombatType combatType = CombatType.Ranged;
     public int damage = 600;
-    public float fireCooldown = 0.9f;
+    [Min(HeroDefinition.MinFireCooldown)]
+    [Tooltip("Seconds between normal attacks.")]
+    public float fireCooldown = HeroDefinition.DefaultFireCooldown;
     public float bulletSpeed = 18f;
     public float range = 10f;
     public float muzzleHeight = 0.5f;
@@ -45,16 +46,37 @@ public class Shooter : MonoBehaviour
     Health health;
     GrassStealth stealth;
     Animator anim;
-    float cooldownTimer;
+    double nextAttackTime;
     float stamina;
     float superTimer;
 
-    public bool Ready => cooldownTimer <= 0f && stamina >= 1f;
+    public bool Ready => Time.timeScale > 0f
+        && (health == null || !health.IsDead)
+        && !AbilityLocksActions
+        && Time.timeAsDouble >= nextAttackTime
+        && stamina >= 1f;
     public float Stamina => stamina;
     public int StaminaSlots => Mathf.Max(1, staminaSlots);
-    public bool SuperReady => superCooldown > 0f && superTimer >= superCooldown;
+    public bool SuperReady => superCooldown > 0f && superTimer >= superCooldown
+        && (Abilities == null || !Abilities.IsCasting);
+    public HeroAbilityDefinition ActiveAbility { get; private set; }
+    public HeroAbilities Abilities { get; private set; }
+    public bool AbilityLocksActions => Abilities != null && Abilities.LocksActions;
+    public bool AbilityLocksMovement => Abilities != null && Abilities.LocksMovement;
+    public float MoveSpeedMultiplier => Abilities != null ? Abilities.MoveSpeedMultiplier : 1f;
+    public bool UsesGroundSuper => ActiveAbility != null ? ActiveAbility.AimsAtGround : isAreaSuper;
+    public bool UsesTargetedSuper => ActiveAbility != null && ActiveAbility.TargetsEnemy;
+    public float SuperAimDistance => ActiveAbility != null ? ActiveAbility.range : AreaSuperCastRange;
+    public float SuperAimRadius => ActiveAbility != null ? ActiveAbility.radius : superAreaRadius;
+    public float SuperReach => ActiveAbility != null && ActiveAbility.kind == HeroAbilityKind.AxeSpin ? SuperAimRadius
+        : UsesGroundSuper ? SuperAimDistance + SuperAimRadius * 0.5f
+        : ActiveAbility != null ? SuperAimDistance : DirectionalSuperRange;
     public float SuperProgress => superCooldown > 0f ? Mathf.Clamp01(superTimer / superCooldown) : 1f;
     public float SuperSecondsLeft => Mathf.Max(0f, superCooldown - superTimer);
+
+    float AreaSuperCastRange => Mathf.Max(1f, superCastRange);
+    bool HasSpreadSuper => identity.hero != null && identity.hero.heroName.Contains("Rogue");
+    float DirectionalSuperRange => range * (combatType == CombatType.Melee ? 1.35f : HasSpreadSuper ? 1.15f : 1.25f);
 
     void Awake()
     {
@@ -68,6 +90,14 @@ public class Shooter : MonoBehaviour
         stealth = GetComponent<GrassStealth>();
         anim = GetComponentInChildren<Animator>();
         stamina = Mathf.Max(1, staminaSlots);
+        HeroDefinition hero = identity.hero;
+        if (hero != null && (hero.activeAbility != null || hero.passiveAbility != null))
+        {
+            ActiveAbility = hero.activeAbility;
+            Abilities = gameObject.AddComponent<HeroAbilities>();
+            Abilities.Configure(identity, hero);
+            if (stealth == null) stealth = GetComponent<GrassStealth>();
+        }
         SyncAnimStyle();
     }
 
@@ -96,8 +126,6 @@ public class Shooter : MonoBehaviour
 
     void Update()
     {
-        if (cooldownTimer > 0f) cooldownTimer -= Time.deltaTime;
-
         if (health != null && health.IsDead) return;
 
         int maxSlots = Mathf.Max(1, staminaSlots);
@@ -123,14 +151,13 @@ public class Shooter : MonoBehaviour
     public void ResetOnRespawn()
     {
         stamina = Mathf.Max(1, staminaSlots);
-        cooldownTimer = 0f;
+        nextAttackTime = 0d;
+        if (Abilities != null) Abilities.ResetLife();
     }
 
     public bool TryShoot(Vector3 direction)
     {
-        if (Time.timeScale <= 0f) return false;
-        if (cooldownTimer > 0f || stamina < 1f) return false;
-        if (health != null && health.IsDead) return false;
+        if (!Ready) return false;
 
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.0001f) return false;
@@ -138,12 +165,14 @@ public class Shooter : MonoBehaviour
 
         transform.rotation = Quaternion.LookRotation(direction);
         stamina = Mathf.Max(0f, stamina - 1f);
-        cooldownTimer = Mathf.Min(fireCooldown, MinBurstCooldown);
+        nextAttackTime = Time.timeAsDouble + HeroDefinition.ValidateFireCooldown(fireCooldown);
 
         if (combatType == CombatType.Melee)
-            PerformMelee(direction, damage, range, MeleeArcDegrees, bulletColor);
+            PerformMelee(direction, Abilities != null ? Abilities.NormalAttackDamage(damage, health) : damage,
+                range, MeleeArcDegrees, bulletColor, normalAttack: true);
         else
-            FireProjectile(direction, damage, bulletSpeed, range, bulletColor, 0.25f);
+            FireProjectile(direction, damage, bulletSpeed, range, bulletColor, 0.25f,
+                Abilities != null ? Abilities.CountNormalShot() : null, Abilities != null ? Abilities.ProjectileDistanceBonus : 0f);
 
         TriggerAnim("Attack");
         if (stealth != null) stealth.RevealAfterAction();
@@ -152,6 +181,12 @@ public class Shooter : MonoBehaviour
 
     public bool TryUseSuper(Vector3 direction)
     {
+        if (UsesTargetedSuper)
+            return SuperReady && TryUseSuperOn(Abilities.FindLeapTarget(direction));
+
+        if (ActiveAbility != null)
+            return !UsesGroundSuper && TryUsePrototype(transform.position + direction);
+
         if (Time.timeScale <= 0f || !SuperReady) return false;
         if (health != null && health.IsDead) return false;
 
@@ -161,28 +196,24 @@ public class Shooter : MonoBehaviour
 
         transform.rotation = Quaternion.LookRotation(direction);
         superTimer = 0f;
-        cooldownTimer = Mathf.Min(cooldownTimer, 0.25f);
 
         Color superColor = new Color(0.98f, 0.80f, 0.25f);
         int superDamage = Mathf.RoundToInt(damage * 1.75f);
 
         if (combatType == CombatType.Melee)
         {
-            PerformMelee(direction, superDamage, range * 1.35f, 175f, superColor);
+            PerformMelee(direction, superDamage, DirectionalSuperRange, 175f, superColor);
+        }
+        else if (HasSpreadSuper)
+        {
+            FireSpread(direction, superDamage / 2, bulletSpeed * 1.2f, DirectionalSuperRange, superColor, 3, 18f);
         }
         else
         {
-            string heroName = identity.hero != null ? identity.hero.heroName : "";
-            if (heroName.Contains("Rogue"))
-            {
-                FireSpread(direction, superDamage / 2, bulletSpeed * 1.2f, range * 1.15f, superColor, 3, 18f);
-            }
-            else
-            {
-                FireProjectile(direction, superDamage, bulletSpeed * 1.3f, range * 1.25f, superColor, 0.42f);
-            }
+            FireProjectile(direction, superDamage, bulletSpeed * 1.3f, DirectionalSuperRange, superColor, 0.42f);
         }
 
+        if (!identity.isBot) CameraShake.Add(combatType == CombatType.Melee ? 0.75f : 0.55f);
         TriggerAnim("SuperAttack");
         if (stealth != null) stealth.RevealAfterAction();
         return true;
@@ -190,12 +221,15 @@ public class Shooter : MonoBehaviour
 
     public bool TryUseSuperAt(Vector3 worldPoint)
     {
+        if (UsesTargetedSuper) return TryUseSuper(worldPoint - transform.position);
+        if (ActiveAbility != null) return TryUsePrototype(worldPoint);
+
         if (Time.timeScale <= 0f || !SuperReady) return false;
         if (health != null && health.IsDead) return false;
 
         Vector3 offset = worldPoint - transform.position;
         offset.y = 0f;
-        float maxDist = Mathf.Max(1f, superCastRange);
+        float maxDist = AreaSuperCastRange;
         if (offset.magnitude > maxDist)
             offset = offset.normalized * maxDist;
 
@@ -204,7 +238,6 @@ public class Shooter : MonoBehaviour
             transform.rotation = Quaternion.LookRotation(offset.normalized);
 
         superTimer = 0f;
-        cooldownTimer = Mathf.Min(cooldownTimer, 0.25f);
 
         Color superColor = new Color(0.98f, 0.80f, 0.25f);
         int superDamage = Mathf.RoundToInt(damage * 2.2f);
@@ -216,8 +249,50 @@ public class Shooter : MonoBehaviour
         return true;
     }
 
-    void FireProjectile(Vector3 direction, int dmg, float spd, float rng, Color color, float scale)
+    public bool TryUseSuperOn(PlayerIdentity target)
     {
+        if (!UsesTargetedSuper || Time.timeScale <= 0f || !SuperReady || (health != null && health.IsDead)
+            || !Abilities.TryGetLeapLanding(target, out Vector3 landing)) return false;
+
+        Abilities.BeginLeap(target, landing, SpendSuper);
+        TriggerAnim("SuperAttack");
+        if (stealth != null) stealth.RevealAfterAction();
+        return true;
+    }
+
+    void SpendSuper() => superTimer = 0f;
+
+    bool TryUsePrototype(Vector3 requestedPoint)
+    {
+        if (Time.timeScale <= 0f || !SuperReady || (health != null && health.IsDead)) return false;
+
+        if (ActiveAbility.SummonsSkeletons)
+        {
+            if (!Abilities.TryBeginSummon(SpendSuper)) return false;
+            TriggerAnim("SuperAttack");
+            if (stealth != null) stealth.RevealAfterAction();
+            return true;
+        }
+
+        if (!Abilities.TryResolveAim(requestedPoint, out Vector3 point)) return false;
+
+        Vector3 direction = point - transform.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(direction);
+
+        Abilities.BeginCast(point, damage);
+        superTimer = 0f;
+        TriggerAnim("SuperAttack");
+        if (stealth != null && !ActiveAbility.ReleasesSmoke) stealth.RevealAfterAction();
+        return true;
+    }
+
+    void FireProjectile(Vector3 direction, int dmg, float spd, float rng, Color color, float scale,
+        HeroPassiveDefinition chargedShot = null, float distanceBonus = 0f)
+    {
+        int burstDamage = chargedShot != null ? Mathf.RoundToInt(dmg * chargedShot.damageMultiplier) : 0;
+        float burstRadius = chargedShot != null ? chargedShot.radius : 0f;
+        if (burstDamage > 0) color = new Color(0.77f, 0.53f, 1f);
         Vector3 bodyOrigin = transform.position + Vector3.up * muzzleHeight;
         int count = Physics.RaycastNonAlloc(bodyOrigin, direction, LineBuffer, muzzleForward,
             ~0, QueryTriggerInteraction.Ignore);
@@ -232,20 +307,26 @@ public class Shooter : MonoBehaviour
                 Health targetHealth = LineBuffer[i].collider.GetComponentInParent<Health>();
                 if (targetHealth != null)
                 {
-                    targetHealth.TakeDamage(dmg, true, identity);
-                    NotifyEnemyHit();
+                    int hpLost = targetHealth.TakeDamage(dmg, true, identity.DamageOwner,
+                        DamageKind.Direct, targetHealth.transform.position - direction);
+                    if (!targetHealth.TryGetComponent(out PlayerIdentity victim) || !victim.IsSummoned)
+                        NotifyEnemyHit();
+                    if (hpLost > 0 && burstDamage > 0)
+                        HeroAbilities.Burst(LineBuffer[i].point, burstRadius, burstDamage, identity,
+                            identity.teamId, targetHealth);
                 }
                 else
                 {
                     LootCrate crate = LineBuffer[i].collider.GetComponentInParent<LootCrate>();
-                    if (crate != null) crate.TakeDamage(dmg, identity);
+                    if (crate != null) crate.TakeDamage(dmg, identity.DamageOwner);
                 }
             }
             return;
         }
 
         Vector3 origin = bodyOrigin + direction * muzzleForward;
-        Bullet.Fire(origin, direction, gameObject, identity.teamId, dmg, spd, rng, color, scale, projectilePrefab);
+        Bullet.Fire(origin, direction, gameObject, identity.teamId, dmg, spd, rng, color, scale, projectilePrefab,
+            burstDamage, burstRadius, distanceBonus);
     }
 
     void FireSpread(Vector3 direction, int dmgPerBolt, float spd, float rng, Color color, int count, float stepDegrees)
@@ -258,7 +339,8 @@ public class Shooter : MonoBehaviour
         }
     }
 
-    void PerformMelee(Vector3 direction, int dmg, float meleeRange, float arcDegrees, Color color)
+    void PerformMelee(Vector3 direction, int dmg, float meleeRange, float arcDegrees, Color color,
+        bool normalAttack = false)
     {
         SpawnSlashVisual(direction, meleeRange, arcDegrees, color);
 
@@ -281,7 +363,11 @@ public class Shooter : MonoBehaviour
             if (sqr > 0.01f && Vector3.Dot(direction, delta.normalized) < cosHalf) continue;
             if (!HasLineOfFire(other)) continue;
 
-            targetHealth.TakeDamage(dmg, true, identity);
+            if (targetHealth == null) continue;
+            int hitDamage = normalAttack && Abilities != null
+                ? Abilities.MeleeDamageAgainst(dmg, other)
+                : dmg;
+            targetHealth.TakeDamage(hitDamage, true, identity);
             hitAny = true;
         }
 

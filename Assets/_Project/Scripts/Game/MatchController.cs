@@ -6,14 +6,8 @@ public class MatchController : MonoBehaviour
     {
         Countdown,
         Playing,
+        Overtime,
         Finished
-    }
-
-    public enum EndReason
-    {
-        None,
-        KillLimit,
-        TimeUp
     }
 
     public const int Draw = -1;
@@ -21,18 +15,21 @@ public class MatchController : MonoBehaviour
     const float MaxCountdownStep = 0.1f;
 
     public State Current { get; private set; }
-    public EndReason Reason { get; private set; }
+    public MatchEndReason Reason { get; private set; }
     public int WinnerTeam { get; private set; }
     public float TimeLeft { get; private set; }
+    public int KillGoal { get; private set; }
     public int CountdownNumber => Mathf.CeilToInt(countdownLeft);
     public bool FightBannerActive => fightTimer > 0f && Current == State.Playing;
 
     GameModeConfig config;
     MapManager map;
-    int[] kills;
+    MatchStats stats;
     int humanTeam;
     float countdownLeft;
     float fightTimer;
+    float overtimeSeconds;
+    double phaseEndsAt;
 
     GUIStyle scoreStyle;
     GUIStyle timerStyle;
@@ -44,17 +41,19 @@ public class MatchController : MonoBehaviour
 
     public int Kills(int team)
     {
-        return kills != null && team >= 0 && team < kills.Length ? kills[team] : 0;
+        return stats != null ? stats.TeamScore(team) : 0;
     }
 
-    public void Begin(GameModeConfig modeConfig, MapManager mapManager)
+    public void Begin(GameModeConfig modeConfig, MapManager mapManager, MatchStats matchStats)
     {
         config = modeConfig;
         map = mapManager;
-        kills = new int[Mathf.Max(2, config.teamCount)];
-        TimeLeft = config.matchDuration;
+        stats = matchStats;
+        TimeLeft = config.TeamRegulationSeconds;
+        KillGoal = config.TeamKillGoal;
+        overtimeSeconds = config.TeamOvertimeSeconds;
         WinnerTeam = Draw;
-        Reason = EndReason.None;
+        Reason = MatchEndReason.None;
         humanTeam = -1;
         fightTimer = 0f;
         countdownLeft = config.countdownSeconds;
@@ -66,69 +65,82 @@ public class MatchController : MonoBehaviour
         }
         else
         {
-            Current = State.Playing;
-            Time.timeScale = 1f;
+            StartPlaying();
         }
 
-        Health.Killed -= OnKilled;
-        Health.Killed += OnKilled;
         enabled = true;
     }
 
     public void Stop()
     {
-        Health.Killed -= OnKilled;
+        stats = null;
         Time.timeScale = 1f;
         enabled = false;
     }
 
     void OnDestroy()
     {
-        Health.Killed -= OnKilled;
-        Time.timeScale = 1f;
+        if (stats != null) Time.timeScale = 1f;
     }
 
     void Update()
     {
         if (fightTimer > 0f) fightTimer -= Mathf.Min(Time.unscaledDeltaTime, MaxCountdownStep);
 
-        if (Current == State.Countdown)
+        if (Current == State.Countdown) TickCountdown();
+    }
+
+    void LateUpdate()
+    {
+        if (stats == null || (Current != State.Playing && Current != State.Overtime)) return;
+
+        // Resolve the score after this frame's physics and combat updates have run.
+        TimeLeft = (float)System.Math.Max(0d, phaseEndsAt - Time.timeAsDouble);
+        int leader = LeaderByKills();
+        if (Current == State.Overtime)
         {
-            TickCountdown();
+            if (leader != Draw) Finish(leader, MatchEndReason.OvertimeLead);
+            else if (TimeLeft <= 0f) Finish(Draw, MatchEndReason.OvertimeExpired);
             return;
         }
 
-        if (Current != State.Playing) return;
-
-        TimeLeft -= Time.deltaTime;
-        if (TimeLeft > 0f) return;
-
-        TimeLeft = 0f;
-        Finish(LeaderByKills(), EndReason.TimeUp);
+        if (leader != Draw && Kills(leader) >= KillGoal)
+        {
+            Finish(leader, MatchEndReason.KillLimit);
+        }
+        else if (TimeLeft <= 0f)
+        {
+            if (leader == Draw && overtimeSeconds > 0f)
+            {
+                Current = State.Overtime;
+                TimeLeft = overtimeSeconds;
+                phaseEndsAt = Time.timeAsDouble + overtimeSeconds;
+            }
+            else
+            {
+                Finish(leader, MatchEndReason.TimeUp);
+            }
+        }
     }
 
     void TickCountdown()
     {
-        if (LoadingScreen.Blocking) return;
+        if (MapManager.Loading || LoadingScreen.Blocking) return;
 
         countdownLeft -= Mathf.Min(Time.unscaledDeltaTime, MaxCountdownStep);
         if (countdownLeft > 0f) return;
 
         countdownLeft = 0f;
-        Current = State.Playing;
         fightTimer = FightDuration;
-        Time.timeScale = 1f;
+        StartPlaying();
     }
 
-    void OnKilled(PlayerIdentity victim, PlayerIdentity killer)
+    void StartPlaying()
     {
-        if (Current != State.Playing) return;
-        if (victim == null || killer == null || victim.teamId == killer.teamId) return;
-        if (killer.teamId < 0 || killer.teamId >= kills.Length) return;
-
-        kills[killer.teamId]++;
-        if (kills[killer.teamId] >= config.killsToWin)
-            Finish(killer.teamId, EndReason.KillLimit);
+        Current = State.Playing;
+        phaseEndsAt = Time.timeAsDouble + TimeLeft;
+        stats.Start();
+        Time.timeScale = 1f;
     }
 
     int LeaderByKills()
@@ -137,15 +149,16 @@ public class MatchController : MonoBehaviour
         int bestKills = -1;
         bool tie = false;
 
-        for (int team = 0; team < kills.Length; team++)
+        for (int team = 0; team < Mathf.Max(2, config.teamCount); team++)
         {
-            if (kills[team] > bestKills)
+            int score = Kills(team);
+            if (score > bestKills)
             {
                 best = team;
-                bestKills = kills[team];
+                bestKills = score;
                 tie = false;
             }
-            else if (kills[team] == bestKills)
+            else if (score == bestKills)
             {
                 tie = true;
             }
@@ -153,11 +166,14 @@ public class MatchController : MonoBehaviour
         return tie ? Draw : best;
     }
 
-    void Finish(int winner, EndReason reason)
+    void Finish(int winner, MatchEndReason reason)
     {
+        if (Current != State.Playing && Current != State.Overtime) return;
+
         Current = State.Finished;
         WinnerTeam = winner;
         Reason = reason;
+        stats.FinishTeamMatch(reason, winner == Draw ? (int?)null : winner);
 
         var spawner = FindAnyObjectByType<PlayerSpawner>();
         PlayerIdentity human = null;
@@ -175,7 +191,7 @@ public class MatchController : MonoBehaviour
     void OnGUI()
     {
         if (BattleUI.IsActive) return;
-        if (config == null || kills == null) return;
+        if (config == null || stats == null) return;
 
         EnsureStyles();
         DrawHud();
@@ -201,14 +217,15 @@ public class MatchController : MonoBehaviour
         FillRect(timerRect, new Color(0f, 0f, 0f, 0.65f));
         FillRect(rightRect, config.GetColor(1, config.teamCount));
 
-        GUI.Label(leftRect, Kills(0) + "/" + config.killsToWin, scoreStyle);
-        GUI.Label(rightRect, Kills(1) + "/" + config.killsToWin, scoreStyle);
+        string goal = Current == State.Overtime ? "" : "/" + KillGoal;
+        GUI.Label(leftRect, Kills(0) + goal, scoreStyle);
+        GUI.Label(rightRect, Kills(1) + goal, scoreStyle);
 
         int total = Mathf.CeilToInt(TimeLeft);
         string text = (total / 60).ToString("0") + ":" + (total % 60).ToString("00");
         Color previous = timerStyle.normal.textColor;
         timerStyle.normal.textColor = TimeLeft <= 30f ? new Color(1f, 0.35f, 0.3f) : Color.white;
-        GUI.Label(timerRect, text, timerStyle);
+        GUI.Label(timerRect, Current == State.Overtime ? "OT " + text : text, timerStyle);
         timerStyle.normal.textColor = previous;
     }
 
@@ -226,7 +243,7 @@ public class MatchController : MonoBehaviour
         DrawBig(number.ToString(), 150f * s * scale, new Color(1f, 1f, 1f, alpha), cx, cy - 20f * s, s);
 
         GUI.Label(new Rect(cx - 400f * s, cy + 90f * s, 800f * s, 40f * s),
-            "First to " + config.killsToWin + " kills", subtitleStyle);
+            "First to " + KillGoal + " kills", subtitleStyle);
     }
 
     void DrawFight()
@@ -257,7 +274,7 @@ public class MatchController : MonoBehaviour
         else if (humanTeam >= 0) title = WinnerTeam == humanTeam ? "VICTORY" : "DEFEAT";
         else title = "TEAM " + (WinnerTeam + 1) + " WINS";
 
-        string reason = Reason == EndReason.TimeUp ? "Time is up" : "Kill limit reached";
+        string reason = UiModels.TeamEndDescription(Reason);
         string score = Kills(0) + "  :  " + Kills(1);
 
         float cx = Screen.width * 0.5f;

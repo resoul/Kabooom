@@ -3,6 +3,17 @@ using UnityEngine.UIElements;
 
 public static class UiModels
 {
+    public static string TeamEndDescription(MatchEndReason reason)
+    {
+        return reason switch
+        {
+            MatchEndReason.KillLimit => "Kill limit reached",
+            MatchEndReason.OvertimeLead => "Lead in overtime",
+            MatchEndReason.OvertimeExpired => "Tied after overtime",
+            _ => "Time is up"
+        };
+    }
+
     public static void SetContainBackground(VisualElement el, StyleBackground bg)
     {
         if (el == null) return;
@@ -19,6 +30,8 @@ public static class UiModels
         public string combatType;
         public string description;
         public string weaponSummary;
+        public HeroAbilityDefinition activeAbility;
+        public HeroPassiveDefinition passiveAbility;
         public Color color;
         public Texture2D portrait;
         public int health;
@@ -45,7 +58,9 @@ public static class UiModels
                 role = hero.role.ToUpperInvariant(),
                 combatType = combat,
                 description = hero.description,
-                weaponSummary = combat + " \u2022 " + hero.fireCooldown.ToString("0.00") + "s cooldown",
+                weaponSummary = combat + " \u2022 " + hero.AttackInterval.ToString("0.00") + " s interval",
+                activeAbility = hero.activeAbility,
+                passiveAbility = hero.passiveAbility,
                 color = hero.accentColor,
                 portrait = hero.portrait,
                 health = hero.maxHp,
@@ -60,11 +75,22 @@ public static class UiModels
 
     public sealed class MapOption
     {
+        GameModeConfig mode;
         public string modeTag;
         public string modeLabel;
         public string name;
         public int players;
-        public string description;
+        public string teamObjective
+        {
+            get
+            {
+                if (mode.modeType != GameModeType.TeamMatch) return null;
+
+                int seconds = Mathf.CeilToInt(mode.TeamRegulationSeconds);
+                return $"First to {mode.TeamKillGoal} kills · {seconds / 60}:{seconds % 60:00}";
+            }
+        }
+        public string description => teamObjective ?? "Survival arena with shrinking gas zone";
 
         public static MapOption From(MapDefinition map, GameModeConfig mode)
         {
@@ -75,13 +101,11 @@ public static class UiModels
 
             return new MapOption
             {
+                mode = mode,
                 modeTag = isTeam ? "3v3" : "FFA",
                 modeLabel = isTeam ? "Team Match" : "Free For All",
                 name = map.name,
-                players = playerCount,
-                description = isTeam
-                    ? "Team battle \u2022 First to " + mode.killsToWin + " kills"
-                    : "Survival arena with shrinking gas zone"
+                players = playerCount
             };
         }
     }
