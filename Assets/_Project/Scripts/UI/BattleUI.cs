@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,6 +17,10 @@ public class BattleUI : MonoBehaviour
     }
 
     public static bool IsActive { get; private set; }
+    internal bool IsCalibratingGraphics { get; private set; }
+
+    Coroutine graphicsCalibration;
+    int previousTargetFrameRate;
 
     [Serializable]
     public struct MapEntry
@@ -108,6 +113,8 @@ public class BattleUI : MonoBehaviour
 
     void OnDisable()
     {
+        if (graphicsCalibration != null) StopCoroutine(graphicsCalibration);
+        if (IsCalibratingGraphics) FinishGraphicsCalibration();
         IsActive = false;
         MapManager.LoadingStarted -= OnLoadingStarted;
         MapManager.LoadingProgress -= OnLoadingProgress;
@@ -245,6 +252,9 @@ public class BattleUI : MonoBehaviour
         {
             settings = new SettingsView(InstantiateFull(root, settingsTree, true));
             settings.CloseClicked += ShowLobby;
+            settings.GraphicsQualityChanged += ChangeGraphicsQuality;
+            settings.ResetGraphicsClicked += ResetGraphics;
+            settings.PowerSavingChanged += ChangePowerSaving;
             settings.MusicEnabledChanged += enabled =>
             {
                 GameSettings.MusicEnabled = enabled;
@@ -273,7 +283,70 @@ public class BattleUI : MonoBehaviour
         }
 
         RefreshLobbyHero();
-        ShowLobby();
+        InitializeGraphics(ShowLobby);
+    }
+
+    void InitializeGraphics(Action showMenu)
+    {
+        if (GraphicsPreferences.TryApplyManualQuality() || GraphicsAutoQuality.TryRestore())
+        {
+            GraphicsPreferences.ApplyOptions();
+            showMenu();
+            return;
+        }
+
+        // A fresh calibration requests up to 60 FPS or more, so defer it while power saving is on.
+        if (GraphicsPreferences.PowerSavingEnabled)
+        {
+            GraphicsAutoQuality.Apply(GraphicsAutoQuality.Tier.Low);
+            GraphicsPreferences.ApplyOptions();
+            showMenu();
+            return;
+        }
+
+        var ceiling = GraphicsAutoQuality.DetectHardware();
+        if (ceiling == GraphicsAutoQuality.Tier.Low || loading == null)
+        {
+            GraphicsAutoQuality.Save(GraphicsAutoQuality.Tier.Low);
+            Debug.Log("Graphics auto: using Low without a scene probe");
+            GraphicsPreferences.ApplyOptions();
+            showMenu();
+            return;
+        }
+
+        HideAllScreens();
+        loading.Show("Optimizing graphics");
+        loading.SetProgress(0.35f, "Optimizing graphics");
+        previousTargetFrameRate = Application.targetFrameRate;
+        Application.targetFrameRate = GraphicsAutoQuality.ProbeFrameRate();
+        previewStage.SetQualityProbe(true);
+        IsCalibratingGraphics = true;
+        graphicsCalibration = StartCoroutine(CalibrateGraphics(ceiling, showMenu));
+    }
+
+    IEnumerator CalibrateGraphics(GraphicsAutoQuality.Tier ceiling, Action showMenu)
+    {
+        yield return GraphicsAutoQuality.Measure(ceiling, (tier, save) =>
+        {
+            if (save)
+                GraphicsAutoQuality.Save(tier);
+            else
+                GraphicsAutoQuality.Apply(tier);
+            Debug.Log($"Graphics auto: selected {tier} (hardware {ceiling}, saved {save})");
+        });
+
+        FinishGraphicsCalibration();
+        GraphicsPreferences.ApplyOptions();
+        showMenu();
+    }
+
+    void FinishGraphicsCalibration()
+    {
+        Application.targetFrameRate = previousTargetFrameRate;
+        previewStage.SetQualityProbe(false);
+        loading.Hide();
+        IsCalibratingGraphics = false;
+        graphicsCalibration = null;
     }
 
     void BuildOptions()
@@ -378,7 +451,7 @@ public class BattleUI : MonoBehaviour
 
     void StartMatch()
     {
-        if (mapManager == null || MapManager.Loading) return;
+        if (mapManager == null || MapManager.Loading || IsCalibratingGraphics) return;
         if (inBattle && !resultShown && survivalScreen != SurvivalScreen.Elimination) return;
 
         ApplySelectionToConfigs();
@@ -390,6 +463,41 @@ public class BattleUI : MonoBehaviour
         inBattle = true;
         Time.timeScale = 1f;
         mapManager.NewMatch(mapManager.seed);
+    }
+
+    void ChangeGraphicsQuality(string name)
+    {
+        if (IsCalibratingGraphics) return;
+        if (GraphicsPreferences.SetQuality(name) && string.IsNullOrEmpty(name))
+            InitializeGraphics(ShowGraphicsSettings);
+        else
+        {
+            GraphicsPreferences.ApplyOptions();
+            settings?.RefreshGraphics();
+        }
+    }
+
+    void ChangePowerSaving(bool enabled)
+    {
+        if (IsCalibratingGraphics) return;
+        GraphicsPreferences.SetPowerSaving(enabled);
+        if (!enabled && string.IsNullOrEmpty(GraphicsPreferences.ManualQuality))
+            InitializeGraphics(ShowGraphicsSettings);
+        else
+            settings?.RefreshGraphics();
+    }
+
+    void ResetGraphics()
+    {
+        if (IsCalibratingGraphics) return;
+        GraphicsPreferences.Reset();
+        InitializeGraphics(ShowGraphicsSettings);
+    }
+
+    void ShowGraphicsSettings()
+    {
+        ShowSettings();
+        settings?.ShowGraphicsTab();
     }
 
     void ShowSettings()

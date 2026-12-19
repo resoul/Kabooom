@@ -24,6 +24,8 @@ public static class MapBuilder
     static readonly Color JumpPadColor = new Color(0.98f, 0.80f, 0.15f);
     static readonly Color ObjectiveColor = new Color(1.00f, 0.85f, 0.20f);
 
+    static readonly Dictionary<GameObject, Bounds> prefabBounds = new();
+
     sealed class Batch
     {
         public Mesh mesh;
@@ -76,8 +78,10 @@ public static class MapBuilder
     public static GameObject Build(MapGrid grid, Material baseMaterial = null, bool setupCamera = true, Material grassFadeMaterial = null, float grassHeight = DefaultGrassHeight, Texture2D floorTexture = null, GameObject grassPrefab = null, PerimeterPrefabs perimeter = default, DecorPrefabs decor = default)
     {
         DestroyOld();
+        prefabBounds.Clear();
 
         var root = new GameObject(RootName);
+        var resources = root.AddComponent<MapRenderResources>();
         Transform visual = Group(root.transform, "Visual");
         Transform colliders = Group(root.transform, "Colliders");
         Transform spawns = Group(root.transform, "SpawnPoints");
@@ -90,6 +94,7 @@ public static class MapBuilder
         var batches = new Dictionary<string, Batch>();
         var grassCells = new List<Vector2Int>();
         float W = grid.Cols * Cell, H = grid.Rows * Cell;
+        bool denseCrates = decor.boxSmall != null && HasDenseCrates(grid);
 
         Add(batches, "Floor", cube, FloorColor,
             Matrix4x4.TRS(new Vector3(0, -0.05f, 0), Quaternion.identity, new Vector3(W, 0.1f, H)));
@@ -116,7 +121,7 @@ public static class MapBuilder
 
                 if (t == Tile.PowerCrate)
                 {
-                    SpawnLootCrate(c, root.transform, visual, decor, baseMaterial);
+                    SpawnLootCrate(c, root.transform, visual, decor, baseMaterial, resources);
                     continue;
                 }
 
@@ -128,7 +133,7 @@ public static class MapBuilder
 
                 if (t == Tile.Crate)
                 {
-                    GameObject crateModel = PickCrateDecor(x, y, decor);
+                    GameObject crateModel = PickCrateDecor(x, y, decor, denseCrates);
                     if (crateModel != null)
                     {
                         SpawnDecorProp(crateModel, c, x, y, visual, 0.96f, "Crate");
@@ -201,26 +206,21 @@ public static class MapBuilder
 
         foreach (var kv in batches)
         {
-            GameObject obj = CreateBatchObject(kv.Key, kv.Value, visual, baseMaterial);
-            if (kv.Key == "Floor" && floorTexture != null && obj.TryGetComponent(out Renderer floorRend))
+            string key = kv.Key;
+            bool texturedFloor = key == "Floor" && floorTexture != null;
+            bool water = key == "Water";
+            Color color = texturedFloor ? Color.white : water ? new Color(0.14f, 0.56f, 0.85f) : kv.Value.color;
+            string materialName = texturedFloor ? "FloorTextured" : water ? "WaterSurface" : key;
+            Material material = resources.Own(CreateMaterial(baseMaterial, color, materialName));
+            if (texturedFloor)
+                SetTiledTexture(material, floorTexture, W, H);
+            else if (water)
             {
-                Material floorMat = CreateMaterial(baseMaterial, Color.white, "FloorTextured");
-                floorMat.mainTexture = floorTexture;
-                floorMat.mainTextureScale = new Vector2(W / 5f, H / 5f);
-                if (floorMat.HasProperty("_BaseMap"))
-                {
-                    floorMat.SetTexture("_BaseMap", floorTexture);
-                    floorMat.SetTextureScale("_BaseMap", new Vector2(W / 5f, H / 5f));
-                }
-                floorRend.sharedMaterial = floorMat;
+                if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.85f);
+                if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.85f);
             }
-            else if (kv.Key == "Water" && obj.TryGetComponent(out Renderer waterRend))
-            {
-                Material waterMat = CreateMaterial(baseMaterial, new Color(0.14f, 0.56f, 0.85f), "WaterSurface");
-                if (waterMat.HasProperty("_Smoothness")) waterMat.SetFloat("_Smoothness", 0.85f);
-                if (waterMat.HasProperty("_Glossiness")) waterMat.SetFloat("_Glossiness", 0.85f);
-                waterRend.sharedMaterial = waterMat;
-            }
+
+            CreateBatchObject(key, kv.Value, visual, material, resources);
         }
 
         if (grassCells.Count > 0)
@@ -233,7 +233,8 @@ public static class MapBuilder
         BuildColliders(grid, colliders);
         BuildSpawns(grid, spawns);
         BuildBounds(W, H, bounds, visual, perimeter);
-        BuildSurrounding(W, H, visual, baseMaterial, floorTexture, decor);
+        BuildSurrounding(W, H, visual, baseMaterial, floorTexture, decor, resources);
+        prefabBounds.Clear();
 
         if (setupCamera) SetupCamera();
         return root;
@@ -339,7 +340,7 @@ public static class MapBuilder
         }
     }
 
-    static void BuildSurrounding(float W, float H, Transform visualParent, Material baseMaterial, Texture2D floorTexture, DecorPrefabs decor)
+    static void BuildSurrounding(float W, float H, Transform visualParent, Material baseMaterial, Texture2D floorTexture, DecorPrefabs decor, MapRenderResources resources)
     {
         Transform root = Group(visualParent, "OutsideBackground");
 
@@ -355,23 +356,24 @@ public static class MapBuilder
         if (ground.TryGetComponent(out Renderer rend))
         {
             Color tint = floorTexture != null ? new Color(0.8f, 0.76f, 0.7f) : new Color(0.48f, 0.44f, 0.38f);
-            Material mat = CreateMaterial(baseMaterial, tint, "OuterFloor");
-            if (floorTexture != null)
-            {
-                mat.mainTexture = floorTexture;
-                mat.mainTextureScale = new Vector2(outerW / 5f, outerH / 5f);
-                if (mat.HasProperty("_BaseMap"))
-                {
-                    mat.SetTexture("_BaseMap", floorTexture);
-                    mat.SetTextureScale("_BaseMap", new Vector2(outerW / 5f, outerH / 5f));
-                }
-            }
+            Material mat = resources.Own(CreateMaterial(baseMaterial, tint, "OuterFloor"));
+            if (floorTexture != null) SetTiledTexture(mat, floorTexture, outerW, outerH);
             rend.sharedMaterial = mat;
         }
 
         SpawnOutsideRing(root, W, H, 3.8f, 4.5f, 3.8f, -0.09f, decor.hills, "Hill");
         SpawnOutsideRing(root, W, H, 8.5f, 6.5f, 6.5f, -0.09f, decor.mountains, "Mountain");
         SpawnOutsideRing(root, W, H, 6.0f, 12.0f, 4.5f, 7.2f, decor.clouds, "Cloud");
+    }
+
+    static void SetTiledTexture(Material material, Texture2D texture, float width, float height)
+    {
+        var scale = new Vector2(width / 5f, height / 5f);
+        material.mainTexture = texture;
+        material.mainTextureScale = scale;
+        if (!material.HasProperty("_BaseMap")) return;
+        material.SetTexture("_BaseMap", texture);
+        material.SetTextureScale("_BaseMap", scale);
     }
 
     static void SpawnOutsideRing(Transform root, float W, float H, float offset, float spacing, float targetWidth, float baseY, GameObject[] prefabs, string prefix)
@@ -523,12 +525,14 @@ public static class MapBuilder
 
     static Bounds MeasurePrefabBounds(GameObject prefab)
     {
+        if (prefabBounds.TryGetValue(prefab, out Bounds cached)) return cached;
         GameObject temp = Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
         Renderer[] renderers = temp.GetComponentsInChildren<Renderer>(true);
         Bounds b = renderers.Length > 0 ? renderers[0].bounds : new Bounds(Vector3.zero, Vector3.one);
         for (int i = 1; i < renderers.Length; i++)
             b.Encapsulate(renderers[i].bounds);
         Object.DestroyImmediate(temp);
+        prefabBounds.Add(prefab, b);
         return b;
     }
 
@@ -586,15 +590,31 @@ public static class MapBuilder
         return items[hash % items.Length];
     }
 
-    static GameObject PickCrateDecor(int x, int y, DecorPrefabs d)
+    static bool HasDenseCrates(MapGrid grid)
     {
+        const int detailedCrateThreshold = 200;
+        int count = 0;
+        for (int y = 0; y < grid.Rows; y++)
+            for (int x = 0; x < grid.Cols; x++)
+                if (grid.Get(x, y) == Tile.Crate && ++count >= detailedCrateThreshold)
+                    return true;
+
+        return false;
+    }
+
+    static GameObject PickCrateDecor(int x, int y, DecorPrefabs d, bool denseCrates)
+    {
+        int hash = (x * 73856093) ^ (y * 19349663);
+        // Keep a deterministic mix of stacks on dense maps without changing crate cells.
+        if (denseCrates && ((hash >> 11) & 3) != 0) return d.boxSmall;
+
         int count = 0;
         if (d.boxSmall != null) count++;
         if (d.boxStacked != null) count++;
         if (d.cratesStacked != null) count++;
         if (count == 0) return null;
 
-        int h = Mathf.Abs((x * 73856093) ^ (y * 19349663)) % count;
+        int h = Mathf.Abs(hash) % count;
         if (d.boxSmall != null && h-- == 0) return d.boxSmall;
         if (d.boxStacked != null && h-- == 0) return d.boxStacked;
         return d.cratesStacked != null ? d.cratesStacked : (d.boxStacked != null ? d.boxStacked : d.boxSmall);
@@ -614,7 +634,7 @@ public static class MapBuilder
         StripColliders(go);
     }
 
-    static void SpawnLootCrate(Vector3 center, Transform root, Transform visualParent, DecorPrefabs decor, Material baseMaterial)
+    static void SpawnLootCrate(Vector3 center, Transform root, Transform visualParent, DecorPrefabs decor, Material baseMaterial, MapRenderResources resources)
     {
         var go = new GameObject("LootCrate");
         go.transform.SetParent(visualParent, false);
@@ -645,7 +665,7 @@ public static class MapBuilder
             visual.transform.localPosition = new Vector3(0f, 0.5f, 0f);
             visual.transform.localScale = new Vector3(0.94f, 1f, 0.94f);
             if (visual.TryGetComponent(out Renderer rend))
-                rend.sharedMaterial = CreateMaterial(baseMaterial, OrangeColor, "PowerCrate");
+                rend.sharedMaterial = resources.Own(CreateMaterial(baseMaterial, OrangeColor, "PowerCrate"));
         }
 
         var crate = go.AddComponent<LootCrate>();
@@ -682,6 +702,9 @@ public static class MapBuilder
 
         if (cam.GetComponent<CameraFollow>() == null)
             cam.gameObject.AddComponent<CameraFollow>();
+
+        if (Application.isPlaying && !cam.TryGetComponent<BattleGraphics>(out _))
+            cam.gameObject.AddComponent<BattleGraphics>();
     }
 
     static void Add(Dictionary<string, Batch> batches, string key, Mesh mesh, Color color, Matrix4x4 m)
@@ -695,17 +718,19 @@ public static class MapBuilder
         b.items.Add(new CombineInstance { mesh = mesh, subMeshIndex = 0, transform = m });
     }
 
-    static GameObject CreateBatchObject(string name, Batch b, Transform parent, Material baseMaterial)
+    static void CreateBatchObject(string name, Batch b, Transform parent, Material material, MapRenderResources resources)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
 
-        var mesh = new Mesh { name = "Map_" + name, indexFormat = IndexFormat.UInt32 };
+        var mesh = resources.Own(new Mesh { name = "Map_" + name });
+        if ((long)b.mesh.vertexCount * b.items.Count >= ushort.MaxValue)
+            mesh.indexFormat = IndexFormat.UInt32;
         mesh.CombineMeshes(b.items.ToArray(), true, true);
+        if (Application.isPlaying) mesh.UploadMeshData(true);
 
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        go.AddComponent<MeshRenderer>().sharedMaterial = CreateMaterial(baseMaterial, b.color, name);
-        return go;
+        go.AddComponent<MeshRenderer>().sharedMaterial = material;
     }
 
     public static Material CreateMaterial(Material baseMaterial, Color color, string name)
@@ -752,6 +777,7 @@ public static class MapBuilder
         {
 
             old.name = RootName + "_Old";
+            if (old.TryGetComponent(out MapRenderResources resources)) resources.Release();
             Kill(old);
         }
     }

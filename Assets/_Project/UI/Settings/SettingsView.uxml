@@ -75,6 +75,11 @@
                     <ui:VisualElement class="settings__panel-sep" />
                     <ui:Label text="TOUCH CONTROLS" class="settings__section" />
 
+                    <ui:VisualElement class="settings__row">
+                        <ui:Label text="Damage vibration" class="settings__label" />
+                        <ui:Toggle name="vibration-toggle" value="true" class="settings__toggle" />
+                    </ui:VisualElement>
+
                     <ui:VisualElement class="settings__slider-block">
                         <ui:VisualElement class="settings__slider-head">
                             <ui:Label text="Touch stick scale" class="settings__label" />
@@ -102,14 +107,28 @@
                     <ui:Label text="GRAPHICS" class="settings__section" />
 
                     <ui:VisualElement class="settings__row">
-                        <ui:Label text="Target 60 FPS" class="settings__label" />
-                        <ui:Toggle name="fps-toggle" value="true" class="settings__toggle" />
+                        <ui:Label text="Quality profile" class="settings__label" />
+                        <ui:DropdownField name="graphics-quality" class="settings__dropdown" />
+                    </ui:VisualElement>
+                    <ui:Label name="active-graphics-quality" class="settings__graphics-status" />
+
+                    <ui:VisualElement class="settings__row">
+                        <ui:Label text="Frame rate limit" class="settings__label" />
+                        <ui:DropdownField name="fps-limit" class="settings__dropdown" />
                     </ui:VisualElement>
 
                     <ui:VisualElement class="settings__row">
-                        <ui:Label text="Realtime shadows" class="settings__label" />
+                        <ui:Label text="Power saving" class="settings__label" />
+                        <ui:Toggle name="power-saving-toggle" class="settings__toggle" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="settings__row">
+                        <ui:Label text="Shadows" class="settings__label" />
                         <ui:Toggle name="shadows-toggle" value="true" class="settings__toggle" />
                     </ui:VisualElement>
+
+                    <ui:VisualElement class="settings__panel-sep" />
+                    <ui:Button name="reset-graphics-btn" text="RESET GRAPHICS" class="settings__secondary-btn" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>

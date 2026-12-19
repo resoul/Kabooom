@@ -106,6 +106,13 @@ public class HeroPreviewStage : MonoBehaviour
         SpawnProp(mapManager.grassPrefab, StageOrigin + new Vector3(3.1f, 0f, 2.6f), -15f, 0.9f, env);
     }
 
+    public void SetQualityProbe(bool active)
+    {
+        previewCam.targetTexture = active ? null : targetTexture;
+        previewCam.depth = active ? 1f : -10f;
+        SetActive(active);
+    }
+
     public void SetActive(bool active)
     {
         if (previewCam != null) previewCam.enabled = active;

@@ -247,7 +247,8 @@ public class PlayerSpawner : MonoBehaviour
 
         GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         body.name = "Model";
-        Dispose(body.GetComponent<Collider>());
+        // Keep the built-in type explicit so IL2CPP WebGL retains it for CreatePrimitive.
+        Dispose(body.GetComponent<CapsuleCollider>());
         body.transform.SetParent(root.transform, false);
         body.transform.localPosition = new Vector3(0f, height / 2f, 0f);
         body.transform.localScale = new Vector3(radius * 2f, height / 2f, radius * 2f);

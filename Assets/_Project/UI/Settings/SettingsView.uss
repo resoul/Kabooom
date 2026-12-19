@@ -135,6 +135,30 @@
     margin: 0;
 }
 
+.settings__dropdown {
+    width: 220px;
+    margin: 0;
+}
+
+.settings__dropdown .unity-popup-field__input {
+    min-height: 36px;
+    background-color: rgb(31, 37, 51);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    color: rgb(245, 239, 230);
+    padding-left: 12px;
+    padding-right: 10px;
+}
+
+.settings__graphics-status {
+    align-self: flex-end;
+    margin-top: -5px;
+    color: rgb(250, 176, 127);
+    font-size: 13px;
+}
+
+
 .settings__binds-grid {
     flex-direction: row;
     flex-wrap: wrap;

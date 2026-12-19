@@ -554,8 +554,11 @@ public sealed class HeroAbilities : MonoBehaviour
     void CreateMarker(Vector3 point)
     {
         marker = new GameObject("Ability warning").AddComponent<LineRenderer>();
-        markerMaterial = MapBuilder.CreateMaterial(MapManager.SharedBaseMaterial, WarningColor, "Ability warning");
+        markerMaterial = new Material(BattleAreaOutline.OutlineShader) { color = WarningColor };
         marker.sharedMaterial = markerMaterial;
+        marker.startColor = marker.endColor = Color.white;
+        marker.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        marker.receiveShadows = false;
         marker.widthMultiplier = 0.12f;
 
         point.y = 0.09f;

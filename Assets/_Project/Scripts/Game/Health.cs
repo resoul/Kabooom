@@ -28,6 +28,7 @@ public class Health : MonoBehaviour
     private Shooter _shooter;
     private PlayerIdentity _identity;
     private Camera _cam;
+    private BattleGraphics _battleGraphics;
     private Animator _anim;
     private CharacterController _controller;
 
@@ -56,6 +57,7 @@ public class Health : MonoBehaviour
         currentHp = maxHp;
         _spawnPos = transform.position;
         _cam = Camera.main;
+        if (_cam != null) _cam.TryGetComponent(out _battleGraphics);
         _anim = GetComponentInChildren<Animator>();
         _controller = GetComponent<CharacterController>();
         _shooter = GetComponent<Shooter>();
@@ -78,6 +80,8 @@ public class Health : MonoBehaviour
             hiddenInGrass = !stealth.VisibleToViewer;
 
         bool visible = !IsDead && !hiddenInGrass;
+        if (visible && _battleGraphics != null && _controller != null)
+            _battleGraphics.DrawContactShadow(transform.position, _controller.radius);
 
         if (_hpBarRoot != null && _cam != null)
         {
@@ -131,6 +135,9 @@ public class Health : MonoBehaviour
         currentHp -= hpLost;
         IsDead = currentHp == 0;
         PlayerIdentity victim = _identity != null ? _identity : GetComponent<PlayerIdentity>();
+
+        if (hpLost > 0 && victim != null && !victim.isBot && !victim.IsSummoned)
+            DamageHaptics.OnLocalDamage();
 
         if (reveal && TryGetComponent(out GrassStealth stealth))
             stealth.RevealTemporarily(1.5f);

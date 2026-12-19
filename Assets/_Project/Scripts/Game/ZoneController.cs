@@ -62,6 +62,9 @@ public class ZoneController : MonoBehaviour
     Material baseMaterial;
     Transform player;
     Transform[] slabs;
+    GameObject boundaryOutline;
+    Vector4 lastOutlineBounds;
+    bool hasOutlineBounds;
     Puff[] puffs;
     GUIStyle style;
 
@@ -129,6 +132,8 @@ public class ZoneController : MonoBehaviour
         playerOutside = false;
         slabs = null;
         puffs = null;
+        boundaryOutline = null;
+        hasOutlineBounds = false;
 
         Transform old = transform.Find("GasVisual");
         if (old != null)
@@ -238,6 +243,7 @@ public class ZoneController : MonoBehaviour
     {
         Transform root = new GameObject("GasVisual").transform;
         root.SetParent(transform, false);
+        boundaryOutline = BattleAreaOutline.Create(root, new Color(0.76f, 1f, 0.16f), 0.14f);
 
         Material slabMaterial = MapBuilder.CreateMaterial(baseMaterial, gasColor * 0.8f, "GasSlab");
         Material puffMaterial = MapBuilder.CreateMaterial(baseMaterial, gasColor, "GasPuff");
@@ -291,6 +297,19 @@ public class ZoneController : MonoBehaviour
         float xMax = center.x + half.x;
         float zMin = center.y - half.y;
         float zMax = center.y + half.y;
+
+        var bounds = new Vector4(xMin, xMax, zMin, zMax);
+        if (!hasOutlineBounds || bounds != lastOutlineBounds)
+        {
+            const float y = 0.11f;
+            BattleAreaOutline.SetPoints(boundaryOutline, new[]
+            {
+                new Vector3(xMin, y, zMin), new Vector3(xMax, y, zMin),
+                new Vector3(xMax, y, zMax), new Vector3(xMin, y, zMax)
+            });
+            lastOutlineBounds = bounds;
+            hasOutlineBounds = true;
+        }
 
         SetSlab(slabs[0], -bx, xMin, -bz, bz);
         SetSlab(slabs[1], xMax, bx, -bz, bz);

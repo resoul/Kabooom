@@ -6,6 +6,7 @@ static class SkeletonSummon
     const float Radius = 0.26f;
     const float Height = 1.1f;
     const float Separation = 0.7f;
+    const float ModelScale = 0.45f;
 
     internal static bool TryFindPair(Vector3 origin, float range, out Vector3 first, out Vector3 second)
     {
@@ -55,12 +56,29 @@ static class SkeletonSummon
         if (ability.summonVisual != null)
         {
             var visual = Object.Instantiate(ability.summonVisual, fighter.transform, false);
+            // The navigation surface can sit slightly above the arena's floor collider.
+            Vector3 visualOffset = Vector3.zero;
+            if (Physics.Raycast(position, Vector3.down, out RaycastHit floor, 0.25f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                visualOffset.y = floor.point.y - position.y;
+            visual.transform.SetLocalPositionAndRotation(visualOffset, Quaternion.identity);
+            visual.transform.localScale = Vector3.one * ModelScale;
             foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true))
                 collider.enabled = false;
 
-            if (summoner.hero != null && summoner.hero.animatorController != null
-                && visual.TryGetComponent(out Animator animator))
-                animator.runtimeAnimatorController = summoner.hero.animatorController;
+            // The summon uses the raw KayKit model and needs the same rig as the hero prefab.
+            HeroDefinition hero = summoner.hero;
+            if (hero != null && hero.animatorController != null)
+            {
+                if (!visual.TryGetComponent(out Animator animator))
+                    animator = visual.AddComponent<Animator>();
+                if (hero.visualPrefab != null
+                    && hero.visualPrefab.GetComponentInChildren<Animator>(true) is Animator source)
+                    animator.avatar = source.avatar;
+                animator.runtimeAnimatorController = hero.animatorController;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
         }
         var body = fighter.AddComponent<CharacterController>();
         body.height = Height;

@@ -18,6 +18,7 @@ public class AreaSuperBarrage : MonoBehaviour
     const float FlightDuration = 0.28f;
 
     readonly List<FallingProjectile> activeProjectiles = new List<FallingProjectile>();
+    readonly List<PlayerIdentity> impactTargets = new();
 
     PlayerIdentity attacker;
     int? attackerTeam;
@@ -199,9 +200,12 @@ public class AreaSuperBarrage : MonoBehaviour
     void OnImpact(Vector3 point, bool isArrow)
     {
         float maxSqr = ImpactRadius * ImpactRadius;
-        foreach (PlayerIdentity other in PlayerIdentity.All)
+        // Applying damage can remove summons from the global fighter list.
+        impactTargets.Clear();
+        impactTargets.AddRange(PlayerIdentity.All);
+        foreach (PlayerIdentity other in impactTargets)
         {
-            if (other.teamId == attackerTeam) continue;
+            if (other == null || !other.isActiveAndEnabled || other.teamId == attackerTeam) continue;
             if (!other.TryGetComponent(out Health health) || health.IsDead) continue;
 
             Vector3 d = other.transform.position - point;
@@ -216,6 +220,8 @@ public class AreaSuperBarrage : MonoBehaviour
             }
             health.TakeDamage(damagePerHit, true, attacker, DamageKind.Secondary);
         }
+
+        impactTargets.Clear();
 
         Collider[] nearby = Physics.OverlapSphere(point, ImpactRadius, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < nearby.Length; i++)
@@ -282,5 +288,9 @@ public class AreaSuperBarrage : MonoBehaviour
         zoneMat.SetInt("_ZWrite", 0);
         zoneMat.renderQueue = 3000;
         mr.sharedMaterial = zoneMat;
+        var outline = BattleAreaOutline.Create(transform, accentColor, 0.10f);
+        Vector3 outlineCenter = transform.position;
+        outlineCenter.y = 0.10f;
+        BattleAreaOutline.Circle(outline, outlineCenter, areaRadius);
     }
 }

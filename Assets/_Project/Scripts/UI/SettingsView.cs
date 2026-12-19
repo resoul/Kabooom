@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -89,10 +90,16 @@ public class SettingsView
     readonly Slider masterSlider;
     readonly Label masterVal;
     readonly Toggle autoFlipToggle;
+    readonly Toggle vibrationToggle;
     readonly Slider stickScaleSlider;
     readonly Label stickScaleVal;
-    readonly Toggle fpsToggle;
+    readonly DropdownField graphicsQuality;
+    readonly DropdownField fpsLimit;
+    readonly Label activeGraphicsQuality;
+
+    static readonly int[] FrameLimits = { -1, 30, 60, 120 };
     readonly Toggle shadowsToggle;
+    readonly Toggle powerSavingToggle;
 
     readonly Button bindUp;
     readonly Button bindDown;
@@ -116,6 +123,9 @@ public class SettingsView
     public event Action<float> MasterVolumeChanged;
     public event Action<bool> AutoFlipChanged;
     public event Action TouchLayoutChanged;
+    public event Action<string> GraphicsQualityChanged;
+    public event Action ResetGraphicsClicked;
+    public event Action<bool> PowerSavingChanged;
 
     public SettingsView(VisualElement container)
     {
@@ -149,10 +159,14 @@ public class SettingsView
         masterSlider = container.Q<Slider>("master-slider");
         masterVal = container.Q<Label>("master-val");
         autoFlipToggle = container.Q<Toggle>("autoflip-toggle");
+        vibrationToggle = container.Q<Toggle>("vibration-toggle");
         stickScaleSlider = container.Q<Slider>("stick-scale-slider");
         stickScaleVal = container.Q<Label>("stick-scale-val");
-        fpsToggle = container.Q<Toggle>("fps-toggle");
+        graphicsQuality = container.Q<DropdownField>("graphics-quality");
+        fpsLimit = container.Q<DropdownField>("fps-limit");
+        activeGraphicsQuality = container.Q<Label>("active-graphics-quality");
         shadowsToggle = container.Q<Toggle>("shadows-toggle");
+        powerSavingToggle = container.Q<Toggle>("power-saving-toggle");
 
         bindUp = container.Q<Button>("bind-up");
         bindDown = container.Q<Button>("bind-down");
@@ -185,17 +199,23 @@ public class SettingsView
             MasterVolumeChanged?.Invoke(evt.newValue);
         });
         autoFlipToggle.RegisterValueChangedCallback(evt => AutoFlipChanged?.Invoke(evt.newValue));
+        vibrationToggle.RegisterValueChangedCallback(evt => GameSettings.DamageVibration = evt.newValue);
 
-        if (fpsToggle != null)
+        graphicsQuality.choices = new List<string> { "Auto" };
+        graphicsQuality.choices.AddRange(QualitySettings.names);
+        graphicsQuality.RegisterValueChangedCallback(evt =>
+            GraphicsQualityChanged?.Invoke(evt.newValue == "Auto" ? "" : evt.newValue));
+
+        fpsLimit.choices = new List<string> { "Platform default", "30 FPS", "60 FPS", "120 FPS" };
+        fpsLimit.RegisterValueChangedCallback(evt =>
         {
-            fpsToggle.RegisterValueChangedCallback(evt =>
-                Application.targetFrameRate = evt.newValue ? 60 : -1);
-        }
-        if (shadowsToggle != null)
-        {
-            shadowsToggle.RegisterValueChangedCallback(evt =>
-                QualitySettings.shadows = evt.newValue ? ShadowQuality.All : ShadowQuality.Disable);
-        }
+            int index = fpsLimit.choices.IndexOf(evt.newValue);
+            if (index >= 0)
+                GraphicsPreferences.SetFrameLimit(FrameLimits[index]);
+        });
+        shadowsToggle.RegisterValueChangedCallback(evt => GraphicsPreferences.SetShadows(evt.newValue));
+        powerSavingToggle.RegisterValueChangedCallback(evt => PowerSavingChanged?.Invoke(evt.newValue));
+        container.Q<Button>("reset-graphics-btn").clicked += () => ResetGraphicsClicked?.Invoke();
 
         if (stickScaleSlider != null)
         {
@@ -258,17 +278,33 @@ public class SettingsView
         masterSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
         UpdatePercent(masterVal, GameSettings.MasterVolume);
         autoFlipToggle.SetValueWithoutNotify(GameSettings.AutoFlipCamera);
+        vibrationToggle.SetValueWithoutNotify(GameSettings.DamageVibration);
         if (stickScaleSlider != null)
         {
             stickScaleSlider.SetValueWithoutNotify(GameSettings.StickScale);
             UpdatePercent(stickScaleVal, GameSettings.StickScale);
         }
-        fpsToggle?.SetValueWithoutNotify(Application.targetFrameRate == 60);
-        shadowsToggle?.SetValueWithoutNotify(QualitySettings.shadows != ShadowQuality.Disable);
+        RefreshGraphics();
         RefreshKeyLabels();
         CloseLayoutEditor();
         SelectTab(0);
         SetVisible(true);
+    }
+
+    public void ShowGraphicsTab() => SelectTab(3);
+
+    public void RefreshGraphics()
+    {
+        string manual = GraphicsPreferences.ManualQuality;
+        bool automatic = !graphicsQuality.choices.Contains(manual);
+        graphicsQuality.SetValueWithoutNotify(automatic ? "Auto" : manual);
+        activeGraphicsQuality.text = $"Active profile · {QualitySettings.names[QualitySettings.GetQualityLevel()]}";
+        activeGraphicsQuality.style.display = automatic ? DisplayStyle.Flex : DisplayStyle.None;
+        bool powerSaving = GraphicsPreferences.PowerSavingEnabled;
+        powerSavingToggle.SetValueWithoutNotify(powerSaving);
+        fpsLimit.SetValueWithoutNotify(fpsLimit.choices[Array.IndexOf(FrameLimits, GraphicsPreferences.EffectiveFrameLimit)]);
+        fpsLimit.SetEnabled(!powerSaving);
+        shadowsToggle.SetValueWithoutNotify(GraphicsPreferences.ShadowsEnabled);
     }
 
     public void SetVisible(bool visible)

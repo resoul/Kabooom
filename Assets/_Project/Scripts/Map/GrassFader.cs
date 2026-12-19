@@ -48,6 +48,7 @@ public class GrassFader : MonoBehaviour
     readonly Dictionary<Material, Material> transparentCache = new Dictionary<Material, Material>();
     MaterialPropertyBlock block;
 
+    MapRenderResources resources;
     Material opaqueMat;
     Material fadeMat;
     Color color;
@@ -58,6 +59,8 @@ public class GrassFader : MonoBehaviour
     public void Init(MapGrid grid, List<Vector2Int> cells, float height, Color grassColor,
                      Material baseMaterial, Material fadeMaterial, GameObject grassPrefab = null)
     {
+        resources = GetComponentInParent<MapRenderResources>();
+        if (resources == null) resources = gameObject.AddComponent<MapRenderResources>();
         color = grassColor;
         prefab = grassPrefab;
 
@@ -67,15 +70,15 @@ public class GrassFader : MonoBehaviour
         }
         else
         {
-            opaqueMat = MapBuilder.CreateMaterial(baseMaterial, grassColor, "Grass");
+            opaqueMat = resources.Own(MapBuilder.CreateMaterial(baseMaterial, grassColor, "Grass"));
 
             if (fadeMaterial != null)
             {
-                fadeMat = new Material(fadeMaterial);
+                fadeMat = resources.Own(new Material(fadeMaterial));
             }
             else
             {
-                fadeMat = MapBuilder.CreateMaterial(baseMaterial, grassColor, "GrassFade");
+                fadeMat = resources.Own(MapBuilder.CreateMaterial(baseMaterial, grassColor, "GrassFade"));
                 MakeTransparent(fadeMat);
             }
         }
@@ -135,11 +138,12 @@ public class GrassFader : MonoBehaviour
         var go = new GameObject("Grass_" + key.x + "_" + key.y);
         go.transform.SetParent(transform, false);
 
-        var mesh = new Mesh { name = "Map_Grass_" + key.x + "_" + key.y };
+        var mesh = resources.Own(new Mesh { name = "Map_Grass_" + key.x + "_" + key.y });
         mesh.SetVertices(verts);
         mesh.SetNormals(norms);
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateBounds();
+        if (Application.isPlaying) mesh.UploadMeshData(true);
 
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
@@ -221,7 +225,7 @@ public class GrassFader : MonoBehaviour
         if (transparentCache.TryGetValue(source, out cached) && cached != null)
             return cached;
 
-        var copy = new Material(source) { name = source.name + "_Fade" };
+        var copy = resources.Own(new Material(source) { name = source.name + "_Fade" });
         MakeTransparent(copy);
         transparentCache[source] = copy;
         return copy;

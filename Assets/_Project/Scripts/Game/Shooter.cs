@@ -5,6 +5,7 @@ using UnityEngine;
 public class Shooter : MonoBehaviour
 {
     static readonly RaycastHit[] LineBuffer = new RaycastHit[16];
+    static readonly List<PlayerIdentity> MeleeTargets = new List<PlayerIdentity>(16);
     static readonly Dictionary<(int, int), Mesh> SlashMeshCache = new Dictionary<(int, int), Mesh>();
     static Material slashMaterial;
 
@@ -104,7 +105,7 @@ public class Shooter : MonoBehaviour
     int ResolveAnimStyle()
     {
         if (combatType == CombatType.Melee) return 0;
-        string n = identity != null && identity.hero != null ? identity.hero.heroName : "";
+        string n = identity != null ? identity.DamageOwner?.hero?.heroName ?? "" : "";
         if (n.IndexOf("Mage", System.StringComparison.OrdinalIgnoreCase) >= 0) return 2;
         return 1;
     }
@@ -348,9 +349,11 @@ public class Shooter : MonoBehaviour
         float maxSqr = meleeRange * meleeRange;
         bool hitAny = false;
 
-        foreach (PlayerIdentity other in PlayerIdentity.All)
+        MeleeTargets.Clear();
+        MeleeTargets.AddRange(PlayerIdentity.All);
+        foreach (PlayerIdentity other in MeleeTargets)
         {
-            if (other == identity || !identity.IsEnemyOf(other)) continue;
+            if (other == null || other == identity || !identity.IsEnemyOf(other)) continue;
 
             Health targetHealth;
             if (other.TryGetComponent(out targetHealth) && targetHealth.IsDead) continue;
@@ -370,6 +373,7 @@ public class Shooter : MonoBehaviour
             targetHealth.TakeDamage(hitDamage, true, identity);
             hitAny = true;
         }
+        MeleeTargets.Clear();
 
         Collider[] nearby = Physics.OverlapSphere(transform.position, meleeRange, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < nearby.Length; i++)
